@@ -37,9 +37,10 @@ void Recorder_Stop()
 {
     s_Active = false;
     std::lock_guard<std::mutex> lock(s_Mutex);
-    if (!s_Current.clicks.empty()) {
+    if (!s_Current.clicks.empty())
+        s_Current.clicks.pop_back(); // last click is always the Stop Recording button
+    if (!s_Current.clicks.empty())
         g_Macros.push_back(std::move(s_Current));
-    }
     s_Current = {};
 }
 
