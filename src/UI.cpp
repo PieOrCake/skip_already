@@ -112,6 +112,7 @@ void UI_RenderSettings()
 
         ImGui::PushID(grp.groupName);
         if (ImGui::CollapsingHeader(grp.groupName)) {
+            ImGui::Indent(16.0f);
             for (const auto& entry : grp.maps) {
                 bool mapHas = false;
                 for (const auto& m : g_Macros)
@@ -127,6 +128,7 @@ void UI_RenderSettings()
                 }
                 ImGui::PopID();
             }
+            ImGui::Unindent(16.0f);
         }
         ImGui::PopID();
     }
