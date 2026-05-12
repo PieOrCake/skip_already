@@ -23,10 +23,8 @@ void UI_RenderSettings()
         ImGui::InputText("New macro name", s_NewName, sizeof(s_NewName));
         ImGui::SameLine();
         if (ImGui::Button("Start Recording")) {
-            if (s_NewName[0] != '\0') {
-                Recorder_Start(std::string(s_NewName));
-                s_NewName[0] = '\0';
-            }
+            Recorder_Start();
+            s_NewName[0] = '\0';
         }
     } else {
         ImGui::TextColored(ImVec4(1.0f, 0.3f, 0.3f, 1.0f), "Recording in progress...");

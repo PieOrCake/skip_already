@@ -3,7 +3,6 @@
 #include <vector>
 #include <filesystem>
 #include "mumble/Mumble.h"
-#include "MapData.h"
 
 struct ClickEvent {
     float relX;    // click X as fraction of window width (0.0–1.0)

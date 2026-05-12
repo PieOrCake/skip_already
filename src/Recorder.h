@@ -6,7 +6,7 @@
 bool Recorder_IsActive();
 
 // Begin recording — saves current MumbleLink position into a new Macro
-void Recorder_Start(const std::string& name);
+void Recorder_Start();
 
 // Stop recording — appends completed macro to g_Macros
 void Recorder_Stop();

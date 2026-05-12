@@ -13,11 +13,10 @@ static std::chrono::steady_clock::time_point s_LastClickTime;
 
 bool Recorder_IsActive() { return s_Active; }
 
-void Recorder_Start(const std::string& name)
+void Recorder_Start()
 {
     std::lock_guard<std::mutex> lock(s_Mutex);
-    s_Current      = {};
-    s_Current.name = name;
+    s_Current = {};
     if (g_MumbleLink) {
         s_Current.position = g_MumbleLink->AvatarPosition;
         s_Current.mapId    = g_MumbleLink->Context.MapID;
