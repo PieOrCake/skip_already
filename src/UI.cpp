@@ -30,7 +30,7 @@ void UI_RenderSettings()
         }
     } else {
         ImGui::TextColored(ImVec4(1.0f, 0.3f, 0.3f, 1.0f), "Recording in progress...");
-        if (ImGui::Button("Stop Recording")) { Recorder_Stop(); }
+        if (ImGui::Button("Stop Recording")) { Recorder_Stop(); SA_SaveMacros(); }
         ImGui::SameLine();
         if (ImGui::Button("Cancel"))         { Recorder_Cancel(); }
 
@@ -46,7 +46,7 @@ void UI_RenderSettings()
         auto& m = g_Macros[i];
         ImGui::PushID(i);
 
-        ImGui::Checkbox("##en", &m.enabled);
+        if (ImGui::Checkbox("##en", &m.enabled)) SA_SaveMacros();
         ImGui::SameLine();
 
         if (s_EditIndex == i) {
@@ -64,6 +64,7 @@ void UI_RenderSettings()
             if (ImGui::Button("Save")) {
                 m.name      = s_EditName;
                 s_EditIndex = -1;
+                SA_SaveMacros();
             }
         } else {
             ImGui::Text("%s  (%.0f units, x%d, %d clicks)",
@@ -78,6 +79,7 @@ void UI_RenderSettings()
             if (ImGui::SmallButton("Delete")) {
                 ProximityMonitor_OnMacroDeleted(i);
                 g_Macros.erase(g_Macros.begin() + i);
+                SA_SaveMacros();
                 if (s_EditIndex == i)
                     s_EditIndex = -1;
                 else if (s_EditIndex > i)
@@ -156,6 +158,7 @@ void UI_RenderOverlay()
         if (ImGui::Button("Disable")) {
             m.enabled = false;
             ProximityMonitor_Dismiss(idx);
+            SA_SaveMacros();
         }
     }
     ImGui::End();

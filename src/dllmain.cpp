@@ -53,6 +53,11 @@ static void AddonLoad(AddonAPI_t* aAPI)
     ProximityMonitor_Start();
 }
 
+void SA_SaveMacros()
+{
+    SaveMacros(MacrosFilePath());
+}
+
 static void AddonUnload()
 {
     MacroPlayer_WaitStop();

@@ -5,3 +5,5 @@
 extern AddonAPI_t*   APIDefs;
 extern Mumble::Data* g_MumbleLink;
 extern HWND          g_GameHwnd;
+
+void SA_SaveMacros();
