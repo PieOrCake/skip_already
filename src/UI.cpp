@@ -16,6 +16,7 @@ static bool  s_EditorOpen    = false;
 static int   s_EditorIndex   = -1;
 static Macro s_EditorMacro   = {};
 static char  s_EditorNameBuf[128] = {};
+static int   s_DragIdx       = -1;
 
 static const ImU32 kClickColours[7] = {
     IM_COL32(231,  76,  60, 220),
@@ -326,6 +327,9 @@ static void UI_RenderClickOverlay()
     ImGuiIO& io = ImGui::GetIO();
     float dw = io.DisplaySize.x, dh = io.DisplaySize.y;
 
+    // Guard against DisplaySize being zero
+    if (dw < 1.0f || dh < 1.0f) return;
+
     // Compute screen positions for all clicks
     std::vector<ImVec2> pts(n);
     for (int ci = 0; ci < n; ++ci)
@@ -333,38 +337,45 @@ static void UI_RenderClickOverlay()
                     s_EditorMacro.clicks[ci].relY * dh };
 
     ImDrawList* dl = ImGui::GetForegroundDrawList();
-    float offset = fmodf((float)ImGui::GetTime() * 40.0f, 16.0f); // period = 10+6
 
-    // 1. Marching ants lines between consecutive circles
+    // 2. Drag interaction via raw IO — no fullscreen window so game input is not blocked
+    if (s_DragIdx >= 0 && s_DragIdx < n) {
+        if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+            auto& c = s_EditorMacro.clicks[s_DragIdx];
+            c.relX = std::clamp(c.relX + io.MouseDelta.x / dw, 0.0f, 1.0f);
+            c.relY = std::clamp(c.relY + io.MouseDelta.y / dh, 0.0f, 1.0f);
+            pts[s_DragIdx] = { c.relX * dw, c.relY * dh };
+            ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
+        } else {
+            s_DragIdx = -1;
+        }
+    } else if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+        for (int ci = 0; ci < n; ++ci) {
+            float dx = io.MousePos.x - pts[ci].x;
+            float dy = io.MousePos.y - pts[ci].y;
+            if (dx*dx + dy*dy <= 18.0f * 18.0f) {
+                s_DragIdx = ci;
+                break;
+            }
+        }
+    }
+    // Hover cursor when not dragging
+    if (s_DragIdx < 0) {
+        for (int ci = 0; ci < n; ++ci) {
+            float dx = io.MousePos.x - pts[ci].x;
+            float dy = io.MousePos.y - pts[ci].y;
+            if (dx*dx + dy*dy <= 18.0f * 18.0f) {
+                ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
+                break;
+            }
+        }
+    }
+
+    // 1. Marching ants lines between consecutive circles (after drag processing)
+    float offset = fmodf((float)ImGui::GetTime() * 40.0f, 16.0f); // period = 10+6
     for (int ci = 0; ci < n - 1; ++ci)
         DrawDashedLine(dl, pts[ci], pts[ci + 1], IM_COL32(255, 255, 255, 140),
                        10.0f, 6.0f, offset);
-
-    // 2. Invisible fullscreen drag window — must be created BEFORE editor window
-    //    so the editor panel renders on top and keeps its own mouse focus.
-    ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
-    ImGui::SetNextWindowSize(io.DisplaySize);
-    ImGui::SetNextWindowBgAlpha(0.0f);
-    ImGui::Begin("##ClickDragOverlay", nullptr,
-        ImGuiWindowFlags_NoDecoration        | ImGuiWindowFlags_NoNav           |
-        ImGuiWindowFlags_NoMove              | ImGuiWindowFlags_NoSavedSettings |
-        ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoFocusOnAppearing);
-
-    for (int ci = 0; ci < n; ++ci) {
-        ImGui::SetCursorScreenPos(ImVec2(pts[ci].x - 18.0f, pts[ci].y - 18.0f));
-        ImGui::PushID(ci);
-        ImGui::InvisibleButton("##drag", ImVec2(36.0f, 36.0f));
-        if (ImGui::IsItemActive()) {
-            auto& c = s_EditorMacro.clicks[ci];
-            c.relX = std::clamp(c.relX + io.MouseDelta.x / dw, 0.0f, 1.0f);
-            c.relY = std::clamp(c.relY + io.MouseDelta.y / dh, 0.0f, 1.0f);
-            pts[ci] = { c.relX * dw, c.relY * dh };
-        }
-        if (ImGui::IsItemHovered())
-            ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
-        ImGui::PopID();
-    }
-    ImGui::End();
 
     // 3. Circles and numbers on foreground DrawList (always renders on top)
     constexpr float kR = 18.0f;
