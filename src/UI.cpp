@@ -364,7 +364,7 @@ static void UI_RenderClickOverlay()
         } else {
             s_DragIdx = -1;
         }
-    } else if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+    } else if (!io.WantCaptureMouse && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
         for (int ci = 0; ci < n; ++ci) {
             float dx = io.MousePos.x - pts[ci].x;
             float dy = io.MousePos.y - pts[ci].y;
