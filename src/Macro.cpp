@@ -1,11 +1,57 @@
 #include "Macro.h"
+#include <fstream>
+#include <nlohmann/json.hpp>
 
-void LoadMacros(const std::filesystem::path& /*path*/)
+using json = nlohmann::json;
+
+std::vector<Macro> g_Macros;
+
+void LoadMacros(const std::filesystem::path& path)
 {
-    // TODO: implement in Task 2
+    g_Macros.clear();
+    std::ifstream f(path);
+    if (!f.is_open()) return;
+
+    json j;
+    try { f >> j; } catch (...) { return; }
+
+    for (auto& item : j) {
+        Macro m;
+        m.name            = item.value("name", "");
+        m.position.X      = item["position"].value("x", 0.0f);
+        m.position.Y      = item["position"].value("y", 0.0f);
+        m.position.Z      = item["position"].value("z", 0.0f);
+        m.proximityRadius = item.value("radius", 200.0f);
+        m.repeatCount     = item.value("repeat", 1);
+        m.enabled         = item.value("enabled", true);
+        for (auto& c : item["clicks"]) {
+            ClickEvent e;
+            e.relX    = c.value("rx", 0.0f);
+            e.relY    = c.value("ry", 0.0f);
+            e.delayMs = c.value("ms", 100);
+            m.clicks.push_back(e);
+        }
+        g_Macros.push_back(std::move(m));
+    }
 }
 
-void SaveMacros(const std::filesystem::path& /*path*/)
+void SaveMacros(const std::filesystem::path& path)
 {
-    // TODO: implement in Task 2
+    std::filesystem::create_directories(path.parent_path());
+    json j = json::array();
+    for (auto& m : g_Macros) {
+        json item;
+        item["name"]     = m.name;
+        item["position"] = { {"x", m.position.X}, {"y", m.position.Y}, {"z", m.position.Z} };
+        item["radius"]   = m.proximityRadius;
+        item["repeat"]   = m.repeatCount;
+        item["enabled"]  = m.enabled;
+        item["clicks"]   = json::array();
+        for (auto& c : m.clicks) {
+            item["clicks"].push_back({ {"rx", c.relX}, {"ry", c.relY}, {"ms", c.delayMs} });
+        }
+        j.push_back(item);
+    }
+    std::ofstream f(path);
+    f << j.dump(2);
 }
