@@ -303,7 +303,7 @@ void UI_RenderOverlay()
 
             ImGuiIO& io = ImGui::GetIO();
             ImVec2   screen;
-            if (WorldToScreen(markerPos, *g_MumbleLink, g_CameraFOV,
+            if (WorldToScreen(markerPos, *g_MumbleLink, g_CameraFOV.load(std::memory_order_relaxed),
                               io.DisplaySize.x, io.DisplaySize.y, screen))
             {
                 const float margin = 60.0f;
@@ -313,24 +313,13 @@ void UI_RenderOverlay()
                     ImDrawList* dl = ImGui::GetBackgroundDrawList();
 
                     // Pulsing scale
-                    float t     = (float)fmod(ImGui::GetTime() * 2.0, 1.0);
+                    float t     = fmodf((float)ImGui::GetTime() * 2.0f, 1.0f);
                     float pulse = 0.75f + 0.25f * sinf(t * 3.14159f * 2.0f);
                     float s     = 14.0f * pulse;
 
                     ImU32 fill    = IM_COL32(255, 200,  50, 210);
                     ImU32 outline = IM_COL32(255, 255, 255, 240);
                     ImU32 stem    = IM_COL32(255, 200,  50, 160);
-
-                    // Vertical stem from marker down to ground position
-                    Vector3 groundWorld = g_Macros[tIdx].position;
-                    ImVec2  groundPos;
-                    if (WorldToScreen(groundWorld, *g_MumbleLink, g_CameraFOV,
-                                      io.DisplaySize.x, io.DisplaySize.y, groundPos))
-                    {
-                        dl->AddLine(ImVec2(screen.x, screen.y + s),
-                                    ImVec2(groundPos.x, groundPos.y),
-                                    stem, 1.5f);
-                    }
 
                     // Diamond fill
                     dl->AddQuadFilled(
@@ -347,6 +336,17 @@ void UI_RenderOverlay()
                         ImVec2(screen.x,     screen.y + s),
                         ImVec2(screen.x - s, screen.y    ),
                         outline, 1.5f);
+
+                    // Vertical stem from marker down to ground position (drawn after diamond)
+                    Vector3 groundWorld = g_Macros[tIdx].position;
+                    ImVec2  groundPos;
+                    if (WorldToScreen(groundWorld, *g_MumbleLink, g_CameraFOV.load(std::memory_order_relaxed),
+                                      io.DisplaySize.x, io.DisplaySize.y, groundPos))
+                    {
+                        dl->AddLine(ImVec2(screen.x, screen.y + s),
+                                    ImVec2(groundPos.x, groundPos.y),
+                                    stem, 1.5f);
+                    }
 
                     // Macro name label below diamond
                     const char* label = g_Macros[tIdx].name.c_str();

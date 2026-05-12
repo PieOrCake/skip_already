@@ -15,4 +15,4 @@ void SA_SaveConfig();
 // Read by Interact_WndProc in dllmain; written by UI settings panel.
 extern std::atomic<bool> g_CapturingInteractKey;
 
-extern float g_CameraFOV; // vertical FOV in radians, updated via EV_MUMBLE_IDENTITY_UPDATED
+extern std::atomic<float> g_CameraFOV; // vertical FOV in radians, updated via EV_MUMBLE_IDENTITY_UPDATED

@@ -16,8 +16,6 @@
 #include "ProximityMonitor.h"
 #include "MacroPlayer.h"
 #include "UI.h"
-#include "Projection.h"
-
 #define V_MAJOR    0
 #define V_MINOR    1
 #define V_BUILD    0
@@ -27,7 +25,7 @@ AddonAPI_t*   APIDefs     = nullptr;
 Mumble::Data* g_MumbleLink = nullptr;
 HWND          g_GameHwnd  = nullptr;
 std::atomic<bool> g_CapturingInteractKey{false};
-float g_CameraFOV = 0.873f; // ~50 degrees default, updated by EV_MUMBLE_IDENTITY_UPDATED
+std::atomic<float> g_CameraFOV{0.873f}; // ~50 degrees default, updated by EV_MUMBLE_IDENTITY_UPDATED
 
 static std::filesystem::path MacrosFilePath()
 {
@@ -70,7 +68,7 @@ static void OnIdentityUpdated(void* payload)
     if (!payload) return;
     const Mumble::Identity* id = (const Mumble::Identity*)payload;
     if (id->FOV > 0.1f && id->FOV < 3.14f)
-        g_CameraFOV = id->FOV;
+        g_CameraFOV.store(id->FOV, std::memory_order_relaxed);
 }
 
 static void AddonLoad(AddonAPI_t* aAPI)

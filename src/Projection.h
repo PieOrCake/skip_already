@@ -26,10 +26,10 @@ inline bool WorldToScreen(
     float ty = mumble.CameraTop.Y;
     float tz = mumble.CameraTop.Z;
 
-    // Right = normalize(cross(CameraTop, CameraFront))
-    float rx = ty*fz - tz*fy;
-    float ry = tz*fx - tx*fz;
-    float rz = tx*fy - ty*fx;
+    // Right = normalize(cross(CameraFront, CameraTop)) — GW2 is left-handed
+    float rx = fy*tz - fz*ty;
+    float ry = fz*tx - fx*tz;
+    float rz = fx*ty - fy*tx;
     float rlen = sqrtf(rx*rx + ry*ry + rz*rz);
     if (rlen < 1e-5f) return false;
     rx /= rlen; ry /= rlen; rz /= rlen;
