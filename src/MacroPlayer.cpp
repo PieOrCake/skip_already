@@ -13,6 +13,7 @@
 } while(0)
 
 static std::atomic<bool> s_Playing      { false };
+static std::atomic<bool> s_Clicking     { false }; // true only while click loop is running
 static std::atomic<bool> s_StopRequest  { false };
 static std::atomic<int>  s_CurrentRepeat{ 0 };
 static std::atomic<int>  s_TotalRepeats { 0 };
@@ -40,7 +41,8 @@ static void PlayThread(Macro macro, int initialDelayMs)
 
     if (!g_GameHwnd) {
         SA_LOG("[play] ABORT no game hwnd");
-        s_Playing = false;
+        s_Clicking = false;
+        s_Playing  = false;
         return;
     }
 
@@ -50,6 +52,7 @@ static void PlayThread(Macro macro, int initialDelayMs)
     int winH = rect.bottom - rect.top;
     SA_LOG("[play] window client size %dx%d", winW, winH);
 
+    s_Clicking = true; // from here the dialog is open — suppress mouse movement
     bool aborted = false;
     for (int rep = 0; rep < macro.repeatCount && !s_StopRequest && !aborted; ++rep) {
         s_CurrentRepeat = rep + 1;
@@ -95,7 +98,8 @@ static void PlayThread(Macro macro, int initialDelayMs)
     }
     SA_LOG("[play] END aborted=%d", (int)aborted);
     s_CurrentRepeat = 0;
-    s_Playing = false;
+    s_Clicking = false;
+    s_Playing  = false;
 }
 
 void MacroPlayer_Play(const Macro& macro, int initialDelayMs)
@@ -115,6 +119,7 @@ void MacroPlayer_WaitStop()
 
 void MacroPlayer_Stop()           { s_StopRequest = true; }
 bool MacroPlayer_IsPlaying()      { return s_Playing; }
+bool MacroPlayer_IsClicking()     { return s_Clicking; }
 int  MacroPlayer_CurrentRepeat()  { return s_CurrentRepeat; }
 int  MacroPlayer_TotalRepeats()   { return s_TotalRepeats; }
 

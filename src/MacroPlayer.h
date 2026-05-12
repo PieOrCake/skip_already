@@ -11,8 +11,12 @@ void MacroPlayer_Play(const Macro& macro, int initialDelayMs = 0);
 // Request early stop; safe to call from any thread
 void MacroPlayer_Stop();
 
-// True while playback thread is running
+// True while playback thread is running (includes initial delay period)
 bool MacroPlayer_IsPlaying();
+
+// True only while clicks are actively being sent (NOT during initial delay)
+// Use this for mouse-movement suppression — the dialog must receive hover events during the delay.
+bool MacroPlayer_IsClicking();
 
 // Current repeat iteration (1-based) and total — for UI display
 int  MacroPlayer_CurrentRepeat();

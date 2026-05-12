@@ -52,15 +52,15 @@ static uint16_t MouseMsgToVK(UINT uMsg, WPARAM wParam)
 
 static UINT Playback_WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
-    if (!MacroPlayer_IsPlaying()) return uMsg;
-
-    if (uMsg == WM_MOUSEMOVE || uMsg == WM_NCMOUSEMOVE)
+    // Mouse movement: only suppress while clicks are actively firing.
+    // During the initial delay the dialog must receive hover events to warm up its UI state.
+    if (MacroPlayer_IsClicking() && (uMsg == WM_MOUSEMOVE || uMsg == WM_NCMOUSEMOVE))
         return 0;
 
-    // Suppress auto-repeated interact key presses (bit 30 of lParam = key was already down).
-    // The initial press already reached GW2 and opened the dialog; repeated presses would
-    // advance or dismiss it between macro clicks.
-    if ((uMsg == WM_KEYDOWN || uMsg == WM_SYSKEYDOWN)
+    // Interact key auto-repeat: suppress throughout the entire playback (including initial delay)
+    // so repeated F presses don't advance or dismiss the dialog between clicks.
+    if (MacroPlayer_IsPlaying()
+        && (uMsg == WM_KEYDOWN || uMsg == WM_SYSKEYDOWN)
         && (UINT)wParam == (UINT)g_Config.interactKey
         && (lParam & (1 << 30)))
         return 0;
