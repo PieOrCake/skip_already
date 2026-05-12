@@ -381,11 +381,14 @@ void UI_RenderOverlay()
 
     ProximityMonitor_Tick();
 
-    ImGuiIO& io = ImGui::GetIO();
-    float w = 320.0f;
+    ImGuiIO& io       = ImGui::GetIO();
+    bool isPlaying    = MacroPlayer_IsPlaying();
+    int  idx          = ProximityMonitor_TriggeredIndex();
+    bool hasTriggered = (idx >= 0 && idx < (int)g_Macros.size());
 
-    // Playback progress bar
-    if (MacroPlayer_IsPlaying()) {
+    // Forge-style playback bar: only when playing without a proximity trigger active
+    if (isPlaying && !hasTriggered) {
+        float w = 320.0f;
         ImGui::SetNextWindowPos(
             ImVec2((io.DisplaySize.x - w) * 0.5f, io.DisplaySize.y - 50.0f - 60.0f),
             ImGuiCond_Always);
@@ -395,7 +398,6 @@ void UI_RenderOverlay()
         ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration |
                                  ImGuiWindowFlags_NoMove        |
                                  ImGuiWindowFlags_NoSavedSettings;
-
         if (ImGui::Begin("##SkipPlayback", nullptr, flags)) {
             int cur   = MacroPlayer_CurrentRepeat();
             int total = MacroPlayer_TotalRepeats();
@@ -407,17 +409,24 @@ void UI_RenderOverlay()
             if (ImGui::Button("Stop")) MacroPlayer_Stop();
         }
         ImGui::End();
-        return; // don't show proximity prompt while playing
+        return;
     }
 
-    // Proximity prompt (shown when triggered OR when unlocked for repositioning)
-    int  idx         = ProximityMonitor_TriggeredIndex();
-    bool hasTriggered = (idx >= 0 && idx < (int)g_Macros.size());
+    // Auto-dismiss the proximity window when macro playback finishes
+    static bool s_WasPlayingForProximity = false;
+    if (s_WasPlayingForProximity && !isPlaying && hasTriggered) {
+        ProximityMonitor_Dismiss(idx);
+        hasTriggered = false;
+    }
+    s_WasPlayingForProximity = isPlaying && hasTriggered;
 
+    // Proximity prompt (shown when triggered OR when unlocked for repositioning)
     if (!hasTriggered && g_Config.proximityWinLocked) return;
 
     float pw = 360.0f;
-    float ph = hasTriggered ? 135.0f : 60.0f;
+    float ph = !hasTriggered ? 60.0f
+             : isPlaying     ? 105.0f
+             :                 135.0f;
 
     float px = (g_Config.proximityWinX < 0.0f)
         ? (io.DisplaySize.x - pw) * 0.5f
@@ -452,12 +461,29 @@ void UI_RenderOverlay()
         }
 
         if (!hasTriggered) {
-            // Reposition dummy
             ImGui::TextDisabled("Drag to reposition");
-        } else {
+        } else if (isPlaying) {
+            // Running state — prominent display
             Macro& m = g_Macros[idx];
+            ImGui::TextColored(ImVec4(0.9f, 0.8f, 0.3f, 1.0f), "%s", m.name.c_str());
+            ImGui::Separator();
+            ImGui::Spacing();
 
-            // Macro label
+            const char* runText = "Running Macro...";
+            ImGui::SetWindowFontScale(1.4f);
+            float textW = ImGui::CalcTextSize(runText).x;
+            ImGui::SetCursorPosX((ImGui::GetContentRegionAvail().x - textW) * 0.5f);
+            ImGui::TextColored(ImVec4(0.3f, 1.0f, 0.45f, 1.0f), "%s", runText);
+            ImGui::SetWindowFontScale(1.0f);
+
+            ImGui::Spacing();
+            float btnW = 60.0f;
+            ImGui::SetCursorPosX((ImGui::GetContentRegionAvail().x - btnW) * 0.5f);
+            if (ImGui::Button("Stop", ImVec2(btnW, 0)))
+                MacroPlayer_Stop();
+        } else {
+            // Normal state — action buttons
+            Macro& m = g_Macros[idx];
             ImGui::TextColored(ImVec4(0.9f, 0.8f, 0.3f, 1.0f), "%s", m.name.c_str());
             if (Navigator_IsActive() && Navigator_TargetIndex() == idx) {
                 ImGui::SameLine();
@@ -466,26 +492,17 @@ void UI_RenderOverlay()
             ImGui::Separator();
             ImGui::Spacing();
 
-            // Row 1: action buttons
             if (!m.interactTrigger) {
-                if (ImGui::Button("Run macro")) {
-                    MacroPlayer_Play(m);
-                    ProximityMonitor_Dismiss(idx);
-                }
+                if (ImGui::Button("Run macro"))
+                    MacroPlayer_Play(m); // no dismiss — window auto-dismisses when done
                 ImGui::SameLine();
             } else {
                 ImGui::TextDisabled("(Press interact key to run)");
                 ImGui::SameLine();
             }
-            if (ImGui::Button("Interact normally")) {
+            if (ImGui::Button("Interact normally"))
                 ProximityMonitor_Dismiss(idx);
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Close")) {
-                ProximityMonitor_Dismiss(idx);
-            }
 
-            // Row 2: destructive action
             ImGui::Spacing();
             if (ImGui::Button("Disable macro for this NPC")) {
                 m.enabled = false;
