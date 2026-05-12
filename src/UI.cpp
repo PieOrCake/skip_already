@@ -16,7 +16,6 @@ static bool  s_EditorOpen    = false;
 static int   s_EditorIndex   = -1;
 static Macro s_EditorMacro   = {};
 static char  s_EditorNameBuf[128] = {};
-static int   s_DragIdx       = -1;
 
 static const ImU32 kClickColours[7] = {
     IM_COL32(231,  76,  60, 220),
@@ -108,9 +107,9 @@ void UI_RenderSettings()
             ProximityMonitor_OnMacroDeleted(i);
             g_Macros.erase(g_Macros.begin() + i);
             SA_SaveMacros();
-            if (s_EditorIndex == i)                         { s_EditorOpen = false; s_EditorIndex = -1; s_DragIdx = -1; }
+            if (s_EditorIndex == i)                         { s_EditorOpen = false; s_EditorIndex = -1; }
             else if (s_EditorIndex > i)                     --s_EditorIndex;
-            else if (s_EditorIndex >= (int)g_Macros.size()) { s_EditorOpen = false; s_EditorIndex = -1; s_DragIdx = -1; }
+            else if (s_EditorIndex >= (int)g_Macros.size()) { s_EditorOpen = false; s_EditorIndex = -1; }
             deleted = true;
         }
 
@@ -246,25 +245,28 @@ static void UI_RenderMacroEditor()
     ImGui::Separator();
     ImGui::Text("%d clicks:", (int)s_EditorMacro.clicks.size());
 
-    // Click table
+    // Click table — each click has its own row, with a "wait Nms" row between consecutive clicks
     float tableH = std::max(60.0f, ImGui::GetContentRegionAvail().y - 36.0f);
     if (ImGui::BeginTable("##clicktbl", 5,
             ImGuiTableFlags_Borders | ImGuiTableFlags_ScrollY |
-            ImGuiTableFlags_RowBg   | ImGuiTableFlags_SizingFixedFit,
+            ImGuiTableFlags_SizingFixedFit,
             ImVec2(0.0f, tableH)))
     {
         ImGui::TableSetupScrollFreeze(0, 1);
         ImGui::TableSetupColumn("#",        ImGuiTableColumnFlags_WidthFixed,   28.0f);
         ImGui::TableSetupColumn("X %",      ImGuiTableColumnFlags_WidthFixed,   90.0f);
         ImGui::TableSetupColumn("Y %",      ImGuiTableColumnFlags_WidthFixed,   90.0f);
-        ImGui::TableSetupColumn("Delay ms", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("wait(ms)", ImGuiTableColumnFlags_WidthStretch);
         ImGui::TableSetupColumn("",         ImGuiTableColumnFlags_WidthFixed,   36.0f);
         ImGui::TableHeadersRow();
 
-        for (int ci = 0; ci < (int)s_EditorMacro.clicks.size(); ++ci) {
+        int n = (int)s_EditorMacro.clicks.size();
+        for (int ci = 0; ci < n; ++ci) {
             auto& c = s_EditorMacro.clicks[ci];
+
+            // --- Click row ---
             ImGui::TableNextRow();
-            ImGui::PushID(ci);
+            ImGui::PushID(ci * 2);
 
             ImGui::TableSetColumnIndex(0);
             {
@@ -294,22 +296,35 @@ static void UI_RenderMacroEditor()
             ImGui::InputFloat("##cy", &yPct, 0.0f, 0.0f, "%.1f");
             c.relY = std::clamp(yPct, 0.0f, 100.0f) / 100.0f;
 
+            // col 3: empty on click rows
             ImGui::TableSetColumnIndex(3);
-            ImGui::SetNextItemWidth(-1.0f);
-            if (ci == 0) {
-                ImGui::TextDisabled("0");
-            } else {
-                ImGui::InputInt("##cd", &c.delayMs);
-                c.delayMs = std::max(0, c.delayMs);
-            }
 
             ImGui::TableSetColumnIndex(4);
             if (ImGui::SmallButton("Del")) {
                 s_EditorMacro.clicks.erase(s_EditorMacro.clicks.begin() + ci);
                 --ci;
+                --n;
             }
 
             ImGui::PopID();
+
+            // --- Delay row (shown between clicks, not after the last) ---
+            if (ci + 1 < n) {
+                auto& next = s_EditorMacro.clicks[ci + 1];
+                ImGui::TableNextRow();
+                ImGui::PushID(ci * 2 + 1);
+
+                ImGui::TableSetColumnIndex(0);
+                ImGui::TextDisabled("  |");
+
+                // col 3: editable delay before the next click
+                ImGui::TableSetColumnIndex(3);
+                ImGui::SetNextItemWidth(-1.0f);
+                ImGui::InputInt("##wd", &next.delayMs);
+                next.delayMs = std::max(0, next.delayMs);
+
+                ImGui::PopID();
+            }
         }
         ImGui::EndTable();
     }
@@ -321,12 +336,10 @@ static void UI_RenderMacroEditor()
         SA_SaveMacros();
         s_EditorOpen  = false;
         s_EditorIndex = -1;
-        s_DragIdx = -1;
     }
     ImGui::SameLine();
     if (ImGui::Button("Cancel")) {
         s_EditorOpen = false;
-        s_DragIdx = -1;
     }
 
     ImGui::End();
@@ -353,38 +366,32 @@ static void UI_RenderClickOverlay()
 
     ImDrawList* dl = ImGui::GetForegroundDrawList();
 
-    // 2. Drag interaction via raw IO — no fullscreen window so game input is not blocked
-    if (s_DragIdx >= 0 && s_DragIdx < n) {
-        if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
-            auto& c = s_EditorMacro.clicks[s_DragIdx];
-            c.relX = std::clamp(c.relX + io.MouseDelta.x / dw, 0.0f, 1.0f);
-            c.relY = std::clamp(c.relY + io.MouseDelta.y / dh, 0.0f, 1.0f);
-            pts[s_DragIdx] = { c.relX * dw, c.relY * dh };
+    // 2. Invisible drag window + InvisibleButton per circle (must be before editor window)
+    ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+    ImGui::SetNextWindowSize(io.DisplaySize);
+    ImGui::SetNextWindowBgAlpha(0.0f);
+    ImGui::Begin("##ClickDragOverlay", nullptr,
+        ImGuiWindowFlags_NoDecoration        | ImGuiWindowFlags_NoNav           |
+        ImGuiWindowFlags_NoMove              | ImGuiWindowFlags_NoSavedSettings |
+        ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoFocusOnAppearing);
+
+    for (int ci = 0; ci < n; ++ci) {
+        ImGui::SetCursorScreenPos(ImVec2(pts[ci].x - 18.0f, pts[ci].y - 18.0f));
+        ImGui::PushID(ci);
+        ImGui::InvisibleButton("##marker", ImVec2(36.0f, 36.0f));
+        bool hovered = ImGui::IsItemHovered();
+        bool active  = ImGui::IsItemActive();
+        if (active && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
+            auto& c = s_EditorMacro.clicks[ci];
+            c.relX = std::clamp(io.MousePos.x / dw, 0.0f, 1.0f);
+            c.relY = std::clamp(io.MousePos.y / dh, 0.0f, 1.0f);
+            pts[ci] = { c.relX * dw, c.relY * dh };
+        }
+        if (hovered || active)
             ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
-        } else {
-            s_DragIdx = -1;
-        }
-    } else if (!io.WantCaptureMouse && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-        for (int ci = 0; ci < n; ++ci) {
-            float dx = io.MousePos.x - pts[ci].x;
-            float dy = io.MousePos.y - pts[ci].y;
-            if (dx*dx + dy*dy <= 18.0f * 18.0f) {
-                s_DragIdx = ci;
-                break;
-            }
-        }
+        ImGui::PopID();
     }
-    // Hover cursor when not dragging
-    if (s_DragIdx < 0) {
-        for (int ci = 0; ci < n; ++ci) {
-            float dx = io.MousePos.x - pts[ci].x;
-            float dy = io.MousePos.y - pts[ci].y;
-            if (dx*dx + dy*dy <= 18.0f * 18.0f) {
-                ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
-                break;
-            }
-        }
-    }
+    ImGui::End();
 
     // 1. Marching ants lines between consecutive circles (after drag processing)
     float offset = 16.0f - fmodf((float)ImGui::GetTime() * 40.0f, 16.0f); // period = 10+6
