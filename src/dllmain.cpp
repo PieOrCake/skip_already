@@ -1,13 +1,8 @@
 #include <windows.h>
-#include <shellapi.h>
 #include <string>
 #include <vector>
 #include <fstream>
 #include <filesystem>
-#include <chrono>
-#include <atomic>
-#include <thread>
-#include <mutex>
 #include <nlohmann/json.hpp>
 
 #include "nexus/Nexus.h"

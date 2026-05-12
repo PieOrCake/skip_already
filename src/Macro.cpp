@@ -1,13 +1,11 @@
 #include "Macro.h"
 
-std::vector<Macro> g_Macros;
-
-void LoadMacros(const std::filesystem::path& /*filePath*/)
+void LoadMacros(const std::filesystem::path& /*path*/)
 {
-    // TODO: implement JSON load
+    // TODO: implement in Task 2
 }
 
-void SaveMacros(const std::filesystem::path& /*filePath*/)
+void SaveMacros(const std::filesystem::path& /*path*/)
 {
-    // TODO: implement JSON save
+    // TODO: implement in Task 2
 }
