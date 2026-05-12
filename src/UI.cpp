@@ -190,8 +190,8 @@ void UI_RenderSettings()
 
 void UI_RenderOverlay()
 {
-    // ---- Compass widget ----
-    if (Navigator_IsActive()) {
+    // ---- Compass widget (shown when navigating OR when unlocked for repositioning) ----
+    if (Navigator_IsActive() || !g_Config.compassWinLocked) {
         constexpr float kSize   = 150.0f;
         constexpr float kRadius = 58.0f;
 
@@ -199,7 +199,6 @@ void UI_RenderOverlay()
         float cx = g_Config.compassWinX;
         float cy = g_Config.compassWinY;
 
-        // Clamp to screen
         cx = std::max(0.0f, std::min(cx, io.DisplaySize.x - kSize));
         cy = std::max(0.0f, std::min(cy, io.DisplaySize.y - (kSize + 28.0f)));
 
@@ -209,14 +208,13 @@ void UI_RenderOverlay()
             ImGui::SetNextWindowPos(ImVec2(cx, cy), ImGuiCond_Appearing);
 
         ImGui::SetNextWindowSize(ImVec2(kSize, kSize + 28.0f), ImGuiCond_Always);
-        ImGui::SetNextWindowBgAlpha(0.80f);
+        ImGui::SetNextWindowBgAlpha(Navigator_IsActive() ? 0.80f : 0.40f);
 
         ImGuiWindowFlags compassFlags = ImGuiWindowFlags_NoDecoration |
                                         ImGuiWindowFlags_NoSavedSettings;
         if (g_Config.compassWinLocked) compassFlags |= ImGuiWindowFlags_NoMove;
 
         if (ImGui::Begin("##SkipCompass", nullptr, compassFlags)) {
-            // Save position when dragged
             if (!g_Config.compassWinLocked) {
                 ImVec2 wp = ImGui::GetWindowPos();
                 if (fabsf(wp.x - cx) > 0.5f || fabsf(wp.y - cy) > 0.5f) {
@@ -230,7 +228,14 @@ void UI_RenderOverlay()
             ImVec2 centre = ImVec2(winPos.x + kSize * 0.5f, winPos.y + kSize * 0.5f);
             ImDrawList* dl = ImGui::GetWindowDrawList();
 
-            if (!Navigator_OnCorrectMap()) {
+            if (!Navigator_IsActive()) {
+                // Reposition dummy — show faint circle and label
+                dl->AddCircle(centre, kRadius, IM_COL32(100, 100, 100, 80), 64, 1.5f);
+                const char* hint = "Drag to reposition";
+                ImGui::SetCursorPosY(kSize * 0.5f - 8.0f - ImGui::GetStyle().WindowPadding.y);
+                ImGui::SetCursorPosX((kSize - ImGui::CalcTextSize(hint).x) * 0.5f);
+                ImGui::TextDisabled("%s", hint);
+            } else if (!Navigator_OnCorrectMap()) {
                 dl->AddCircle(centre, kRadius, IM_COL32(120, 120, 120, 160), 64, 1.5f);
                 ImGui::SetCursorPosY(kSize * 0.5f - 8.0f - ImGui::GetStyle().WindowPadding.y);
                 ImGui::SetCursorPosX((kSize - ImGui::CalcTextSize("Wrong map").x) * 0.5f);
@@ -240,7 +245,6 @@ void UI_RenderOverlay()
             } else {
                 int tIdx = Navigator_TargetIndex();
                 if (tIdx < 0 || tIdx >= (int)g_Macros.size()) {
-                    // Stale navigator index — stop navigation
                     Navigator_Stop();
                 } else {
                     const Vector3& tPos   = g_Macros[tIdx].position;
@@ -261,19 +265,17 @@ void UI_RenderOverlay()
                     float cross =  camX*toZ - camZ*toX;
                     float angle = atan2f(cross, dot);
 
-                    float ar   = kRadius * 0.82f;
-                    float tipX = centre.x + sinf(angle) * ar;
-                    float tipY = centre.y - cosf(angle) * ar;
+                    float ar    = kRadius * 0.82f;
+                    float tipX  = centre.x + sinf(angle) * ar;
+                    float tipY  = centre.y - cosf(angle) * ar;
                     float tailX = centre.x - sinf(angle) * ar * 0.45f;
                     float tailY = centre.y + cosf(angle) * ar * 0.45f;
                     float perpX = cosf(angle) * 7.0f;
                     float perpY = sinf(angle) * 7.0f;
 
                     dl->AddCircle(centre, kRadius, IM_COL32(200, 200, 200, 200), 64, 1.5f);
-                    // North dot (straight ahead = camera forward)
                     dl->AddCircleFilled(ImVec2(centre.x, centre.y - kRadius + 6.0f), 3.0f,
                                         IM_COL32(180, 180, 180, 200));
-
                     dl->AddLine(ImVec2(tailX, tailY),
                                 ImVec2(tipX - sinf(angle)*13.0f, tipY + cosf(angle)*13.0f),
                                 IM_COL32(255, 200, 50, 255), 2.5f);
@@ -285,12 +287,14 @@ void UI_RenderOverlay()
                 }
             }
 
-            // Cancel button below compass circle
-            ImGui::SetCursorPosY(kSize + 4.0f);
-            float btnW = 80.0f;
-            ImGui::SetCursorPosX((kSize - btnW) * 0.5f);
-            if (ImGui::Button("Cancel##nav", ImVec2(btnW, 0)))
-                Navigator_Stop();
+            // Cancel button only shown when actually navigating
+            if (Navigator_IsActive()) {
+                ImGui::SetCursorPosY(kSize + 4.0f);
+                float btnW = 80.0f;
+                ImGui::SetCursorPosX((kSize - btnW) * 0.5f);
+                if (ImGui::Button("Cancel##nav", ImVec2(btnW, 0)))
+                    Navigator_Stop();
+            }
         }
         ImGui::End();
     }
@@ -393,16 +397,15 @@ void UI_RenderOverlay()
         return; // don't show proximity prompt while playing
     }
 
-    // Proximity prompt
-    int idx = ProximityMonitor_TriggeredIndex();
-    if (idx < 0 || idx >= (int)g_Macros.size()) return;
+    // Proximity prompt (shown when triggered OR when unlocked for repositioning)
+    int  idx         = ProximityMonitor_TriggeredIndex();
+    bool hasTriggered = (idx >= 0 && idx < (int)g_Macros.size());
 
-    Macro& m = g_Macros[idx];
+    if (!hasTriggered && g_Config.proximityWinLocked) return;
 
-    float    pw  = 340.0f;
-    float    ph  = 110.0f;
+    float pw = 360.0f;
+    float ph = hasTriggered ? 135.0f : 60.0f;
 
-    // Determine initial position (auto-centre if never saved)
     float px = (g_Config.proximityWinX < 0.0f)
         ? (io.DisplaySize.x - pw) * 0.5f
         : g_Config.proximityWinX;
@@ -410,26 +413,22 @@ void UI_RenderOverlay()
         ? io.DisplaySize.y - ph - 60.0f
         : g_Config.proximityWinY;
 
-    // Clamp to screen so a saved position from a different resolution stays visible
     px = std::max(0.0f, std::min(px, io.DisplaySize.x - pw));
     py = std::max(0.0f, std::min(py, io.DisplaySize.y - ph));
 
-    // When locked, enforce the saved position every frame.
-    // When unlocked, only position on first appearance.
     if (g_Config.proximityWinLocked)
         ImGui::SetNextWindowPos(ImVec2(px, py), ImGuiCond_Always);
     else
         ImGui::SetNextWindowPos(ImVec2(px, py), ImGuiCond_Appearing);
 
     ImGui::SetNextWindowSize(ImVec2(pw, ph), ImGuiCond_Always);
-    ImGui::SetNextWindowBgAlpha(0.88f);
+    ImGui::SetNextWindowBgAlpha(hasTriggered ? 0.88f : 0.40f);
 
     ImGuiWindowFlags promptFlags = ImGuiWindowFlags_NoDecoration |
                                    ImGuiWindowFlags_NoSavedSettings;
     if (g_Config.proximityWinLocked) promptFlags |= ImGuiWindowFlags_NoMove;
 
     if (ImGui::Begin("##SkipPrompt", nullptr, promptFlags)) {
-        // Save position when dragged (unlocked only)
         if (!g_Config.proximityWinLocked) {
             ImVec2 wp = ImGui::GetWindowPos();
             if (fabsf(wp.x - px) > 0.5f || fabsf(wp.y - py) > 0.5f) {
@@ -439,35 +438,47 @@ void UI_RenderOverlay()
             }
         }
 
-        // Macro label
-        ImGui::TextColored(ImVec4(0.9f, 0.8f, 0.3f, 1.0f), "%s", m.name.c_str());
-        if (Navigator_IsActive() && Navigator_TargetIndex() == idx) {
-            ImGui::SameLine();
-            ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), " [Navigating]");
-        }
-        ImGui::Separator();
-        ImGui::Spacing();
+        if (!hasTriggered) {
+            // Reposition dummy
+            ImGui::TextDisabled("Drag to reposition");
+        } else {
+            Macro& m = g_Macros[idx];
 
-        // "Run macro" only shown when interact-trigger is OFF
-        if (!m.interactTrigger) {
-            if (ImGui::Button("Run macro")) {
-                MacroPlayer_Play(m);
+            // Macro label
+            ImGui::TextColored(ImVec4(0.9f, 0.8f, 0.3f, 1.0f), "%s", m.name.c_str());
+            if (Navigator_IsActive() && Navigator_TargetIndex() == idx) {
+                ImGui::SameLine();
+                ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), " [Navigating]");
+            }
+            ImGui::Separator();
+            ImGui::Spacing();
+
+            // Row 1: action buttons
+            if (!m.interactTrigger) {
+                if (ImGui::Button("Run macro")) {
+                    MacroPlayer_Play(m);
+                    ProximityMonitor_Dismiss(idx);
+                }
+                ImGui::SameLine();
+            } else {
+                ImGui::TextDisabled("(Press interact key to run)");
+                ImGui::SameLine();
+            }
+            if (ImGui::Button("Interact normally")) {
                 ProximityMonitor_Dismiss(idx);
             }
             ImGui::SameLine();
-        } else {
-            ImGui::TextDisabled("(Press interact key to run)");
-            ImGui::SameLine();
-        }
+            if (ImGui::Button("Close")) {
+                ProximityMonitor_Dismiss(idx);
+            }
 
-        if (ImGui::Button("Interact normally")) {
-            ProximityMonitor_Dismiss(idx);
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Disable")) {
-            m.enabled = false;
-            ProximityMonitor_Dismiss(idx);
-            SA_SaveMacros();
+            // Row 2: destructive action
+            ImGui::Spacing();
+            if (ImGui::Button("Disable macro for this NPC")) {
+                m.enabled = false;
+                ProximityMonitor_Dismiss(idx);
+                SA_SaveMacros();
+            }
         }
     }
     ImGui::End();
