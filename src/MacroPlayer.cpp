@@ -11,8 +11,12 @@ static std::atomic<int>  s_TotalRepeats { 0 };
 
 static void PlayThread(Macro macro)
 {
-    s_StopRequest  = false;
     s_TotalRepeats = macro.repeatCount;
+
+    if (!g_GameHwnd) {
+        s_Playing = false;
+        return;
+    }
 
     RECT rect = {};
     GetClientRect(g_GameHwnd, &rect);
@@ -35,14 +39,23 @@ static void PlayThread(Macro macro)
             APIDefs->WndProc_SendToGameOnly(g_GameHwnd, WM_LBUTTONUP,   0,          lp);
         }
     }
+    s_CurrentRepeat = 0;
     s_Playing = false;
 }
 
 void MacroPlayer_Play(const Macro& macro)
 {
-    if (s_Playing) return;
-    s_Playing = true;
+    if (s_Playing.exchange(true)) return; // atomic CAS — prevents double-play
+    s_StopRequest  = false;               // clear before thread starts
     std::thread(PlayThread, macro).detach();
+}
+
+void MacroPlayer_WaitStop()
+{
+    s_StopRequest = true;
+    while (s_Playing) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
 }
 
 void MacroPlayer_Stop()           { s_StopRequest = true; }

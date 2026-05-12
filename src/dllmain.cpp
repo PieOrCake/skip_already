@@ -55,6 +55,8 @@ static void AddonLoad(AddonAPI_t* aAPI)
 
 static void AddonUnload()
 {
+    MacroPlayer_WaitStop();
+
     ProximityMonitor_Stop();
 
     APIDefs->WndProc_Deregister(Recorder_WndProc);

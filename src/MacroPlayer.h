@@ -13,3 +13,6 @@ bool MacroPlayer_IsPlaying();
 // Current repeat iteration (1-based) and total — for UI display
 int  MacroPlayer_CurrentRepeat();
 int  MacroPlayer_TotalRepeats();
+
+// Signal stop and block until playback thread finishes (call from AddonUnload)
+void MacroPlayer_WaitStop();
