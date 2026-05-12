@@ -1,4 +1,5 @@
 #pragma once
+#include <atomic>
 #include "nexus/Nexus.h"
 #include "mumble/Mumble.h"
 #include "Config.h"
@@ -12,4 +13,4 @@ void SA_SaveConfig();
 
 // Set to true while the settings key-picker is waiting for a keypress.
 // Read by Interact_WndProc in dllmain; written by UI settings panel.
-extern bool g_CapturingInteractKey;
+extern std::atomic<bool> g_CapturingInteractKey;

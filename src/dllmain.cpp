@@ -25,7 +25,7 @@
 AddonAPI_t*   APIDefs     = nullptr;
 Mumble::Data* g_MumbleLink = nullptr;
 HWND          g_GameHwnd  = nullptr;
-bool          g_CapturingInteractKey = false;
+std::atomic<bool> g_CapturingInteractKey{false};
 
 static std::filesystem::path MacrosFilePath()
 {
@@ -39,7 +39,7 @@ static std::filesystem::path ConfigFilePath()
 
 static UINT Interact_WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
-    if (uMsg == WM_KEYDOWN) {
+    if (uMsg == WM_KEYDOWN || uMsg == WM_SYSKEYDOWN) {
         // Key-capture mode: record the next key for the interact-key setting
         if (g_CapturingInteractKey) {
             g_Config.interactKey   = (uint16_t)wParam;
@@ -50,6 +50,7 @@ static UINT Interact_WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 
         // Interact-trigger: player pressed the configured interact key
         if ((uint16_t)wParam == g_Config.interactKey) {
+            if (lParam & (1 << 30)) return uMsg; // ignore key-repeat, first press only
             int idx = ProximityMonitor_TriggeredIndex();
             if (idx >= 0 && idx < (int)g_Macros.size() && g_Macros[idx].interactTrigger) {
                 // Pass key through to game (opens NPC dialog), then fire macro after delay
