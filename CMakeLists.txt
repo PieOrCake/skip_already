@@ -35,6 +35,8 @@ set(IMGUI_SOURCES
 
 set(SOURCES
     src/dllmain.cpp
+    src/Config.cpp
+    src/Navigator.cpp
     src/Macro.cpp
     src/Recorder.cpp
     src/ProximityMonitor.cpp

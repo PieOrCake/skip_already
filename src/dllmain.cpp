@@ -9,6 +9,8 @@
 #include "mumble/Mumble.h"
 #include "imgui.h"
 #include "Shared.h"
+#include "Config.h"
+#include "Navigator.h"
 #include "Macro.h"
 #include "Recorder.h"
 #include "ProximityMonitor.h"
@@ -23,10 +25,16 @@
 AddonAPI_t*   APIDefs     = nullptr;
 Mumble::Data* g_MumbleLink = nullptr;
 HWND          g_GameHwnd  = nullptr;
+bool          g_CapturingInteractKey = false;
 
 static std::filesystem::path MacrosFilePath()
 {
     return std::filesystem::path(APIDefs->Paths_GetAddonDirectory("SkipAlready")) / "macros.json";
+}
+
+static std::filesystem::path ConfigFilePath()
+{
+    return std::filesystem::path(APIDefs->Paths_GetAddonDirectory("SkipAlready")) / "config.json";
 }
 
 static void AddonLoad(AddonAPI_t* aAPI)
@@ -44,6 +52,7 @@ static void AddonLoad(AddonAPI_t* aAPI)
     if (!g_GameHwnd) g_GameHwnd = FindWindowA("ArenaNet_Gr_Window_Class", nullptr);
 
     LoadMacros(MacrosFilePath());
+    LoadConfig(ConfigFilePath());
 
     APIDefs->GUI_Register(RT_Render,        UI_RenderOverlay);
     APIDefs->GUI_Register(RT_OptionsRender, UI_RenderSettings);
@@ -58,6 +67,11 @@ void SA_SaveMacros()
     SaveMacros(MacrosFilePath());
 }
 
+void SA_SaveConfig()
+{
+    SaveConfig(ConfigFilePath());
+}
+
 static void AddonUnload()
 {
     MacroPlayer_WaitStop();
@@ -68,6 +82,7 @@ static void AddonUnload()
     APIDefs->GUI_Deregister(UI_RenderOverlay);
     APIDefs->GUI_Deregister(UI_RenderSettings);
 
+    SaveConfig(ConfigFilePath());
     SaveMacros(MacrosFilePath());
 
     APIDefs = nullptr;
