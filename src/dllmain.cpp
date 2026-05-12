@@ -50,6 +50,13 @@ static uint16_t MouseMsgToVK(UINT uMsg, WPARAM wParam)
     }
 }
 
+static UINT Playback_WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    if (MacroPlayer_IsPlaying() && (uMsg == WM_MOUSEMOVE || uMsg == WM_NCMOUSEMOVE))
+        return 0;
+    return uMsg;
+}
+
 static UINT Interact_WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
     bool     isKey     = (uMsg == WM_KEYDOWN || uMsg == WM_SYSKEYDOWN);
@@ -109,6 +116,7 @@ static void AddonLoad(AddonAPI_t* aAPI)
 
     APIDefs->WndProc_Register(Recorder_WndProc);
     APIDefs->WndProc_Register(Interact_WndProc);
+    APIDefs->WndProc_Register(Playback_WndProc);
 
     ProximityMonitor_Start();
 
@@ -135,6 +143,7 @@ static void AddonUnload()
 
     APIDefs->WndProc_Deregister(Recorder_WndProc);
     APIDefs->WndProc_Deregister(Interact_WndProc);
+    APIDefs->WndProc_Deregister(Playback_WndProc);
     APIDefs->GUI_Deregister(UI_RenderOverlay);
     APIDefs->GUI_Deregister(UI_RenderSettings);
 
