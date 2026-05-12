@@ -37,6 +37,31 @@ static std::filesystem::path ConfigFilePath()
     return std::filesystem::path(APIDefs->Paths_GetAddonDirectory("SkipAlready")) / "config.json";
 }
 
+static UINT Interact_WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    if (uMsg == WM_KEYDOWN) {
+        // Key-capture mode: record the next key for the interact-key setting
+        if (g_CapturingInteractKey) {
+            g_Config.interactKey   = (uint16_t)wParam;
+            g_CapturingInteractKey = false;
+            SA_SaveConfig();
+            return 0; // consume — don't let the game see this keypress
+        }
+
+        // Interact-trigger: player pressed the configured interact key
+        if ((uint16_t)wParam == g_Config.interactKey) {
+            int idx = ProximityMonitor_TriggeredIndex();
+            if (idx >= 0 && idx < (int)g_Macros.size() && g_Macros[idx].interactTrigger) {
+                // Pass key through to game (opens NPC dialog), then fire macro after delay
+                MacroPlayer_Play(g_Macros[idx], 250);
+                ProximityMonitor_Dismiss(idx);
+                // Return uMsg (not 0) — game must see F to open the dialog
+            }
+        }
+    }
+    return uMsg;
+}
+
 static void AddonLoad(AddonAPI_t* aAPI)
 {
     APIDefs = aAPI;
@@ -58,6 +83,7 @@ static void AddonLoad(AddonAPI_t* aAPI)
     APIDefs->GUI_Register(RT_OptionsRender, UI_RenderSettings);
 
     APIDefs->WndProc_Register(Recorder_WndProc);
+    APIDefs->WndProc_Register(Interact_WndProc);
 
     ProximityMonitor_Start();
 }
@@ -79,6 +105,7 @@ static void AddonUnload()
     ProximityMonitor_Stop();
 
     APIDefs->WndProc_Deregister(Recorder_WndProc);
+    APIDefs->WndProc_Deregister(Interact_WndProc);
     APIDefs->GUI_Deregister(UI_RenderOverlay);
     APIDefs->GUI_Deregister(UI_RenderSettings);
 

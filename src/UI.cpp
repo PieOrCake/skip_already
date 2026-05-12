@@ -159,6 +159,30 @@ void UI_RenderSettings()
         SA_SaveConfig();
     if (ImGui::Checkbox("Lock compass window position", &g_Config.compassWinLocked))
         SA_SaveConfig();
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Text("Interact Key:");
+    ImGui::SameLine();
+
+    if (g_CapturingInteractKey) {
+        ImGui::TextColored(ImVec4(1.0f, 1.0f, 0.0f, 1.0f), "Press any key...");
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Cancel")) {
+            g_CapturingInteractKey = false;
+        }
+    } else {
+        char keyName[64] = {};
+        UINT scanCode = MapVirtualKeyA(g_Config.interactKey, MAPVK_VK_TO_VSC);
+        GetKeyNameTextA((LONG)(scanCode << 16), keyName, sizeof(keyName));
+        if (keyName[0] == '\0')
+            snprintf(keyName, sizeof(keyName), "Key 0x%02X", g_Config.interactKey);
+        ImGui::Text("%s", keyName);
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Change")) {
+            g_CapturingInteractKey = true;
+        }
+    }
 }
 
 void UI_RenderOverlay()

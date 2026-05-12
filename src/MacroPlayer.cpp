@@ -9,9 +9,12 @@ static std::atomic<bool> s_StopRequest  { false };
 static std::atomic<int>  s_CurrentRepeat{ 0 };
 static std::atomic<int>  s_TotalRepeats { 0 };
 
-static void PlayThread(Macro macro)
+static void PlayThread(Macro macro, int initialDelayMs)
 {
     s_TotalRepeats = macro.repeatCount;
+
+    if (initialDelayMs > 0)
+        std::this_thread::sleep_for(std::chrono::milliseconds(initialDelayMs));
 
     if (!g_GameHwnd) {
         s_Playing = false;
@@ -43,11 +46,11 @@ static void PlayThread(Macro macro)
     s_Playing = false;
 }
 
-void MacroPlayer_Play(const Macro& macro)
+void MacroPlayer_Play(const Macro& macro, int initialDelayMs)
 {
     if (s_Playing.exchange(true)) return; // atomic CAS — prevents double-play
     s_StopRequest  = false;               // clear before thread starts
-    std::thread(PlayThread, macro).detach();
+    std::thread(PlayThread, macro, initialDelayMs).detach();
 }
 
 void MacroPlayer_WaitStop()
