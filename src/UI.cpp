@@ -372,6 +372,10 @@ void UI_RenderOverlay()
 
         // Macro label
         ImGui::TextColored(ImVec4(0.9f, 0.8f, 0.3f, 1.0f), "%s", m.name.c_str());
+        if (Navigator_IsActive() && Navigator_TargetIndex() == idx) {
+            ImGui::SameLine();
+            ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), " [Navigating]");
+        }
         ImGui::Separator();
         ImGui::Spacing();
 
