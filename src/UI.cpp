@@ -188,8 +188,109 @@ void UI_RenderSettings()
     }
 }
 
+static void UI_RenderMacroEditor()
+{
+    if (!s_EditorOpen || s_EditorIndex < 0 || s_EditorIndex >= (int)g_Macros.size())
+        return;
+
+    ImGui::SetNextWindowSize(ImVec2(520.0f, 420.0f), ImGuiCond_Appearing);
+    if (!ImGui::Begin("Edit Macro##SkipAlreadyEditor", &s_EditorOpen)) {
+        ImGui::End();
+        return;
+    }
+
+    // Name
+    ImGui::Text("Name:");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(-1.0f);
+    ImGui::InputText("##ename", s_EditorNameBuf, sizeof(s_EditorNameBuf));
+
+    // Properties
+    ImGui::SetNextItemWidth(120.0f);
+    ImGui::InputFloat("Proximity radius (m)", &s_EditorMacro.proximityRadius, 0.1f, 1.0f, "%.2f");
+    s_EditorMacro.proximityRadius = std::max(0.1f, s_EditorMacro.proximityRadius);
+
+    ImGui::SetNextItemWidth(80.0f);
+    ImGui::InputInt("Repeat count", &s_EditorMacro.repeatCount);
+    s_EditorMacro.repeatCount = std::max(1, s_EditorMacro.repeatCount);
+
+    ImGui::Separator();
+    ImGui::Text("%d clicks:", (int)s_EditorMacro.clicks.size());
+
+    // Click table
+    float tableH = ImGui::GetContentRegionAvail().y - 36.0f; // leave room for buttons
+    if (ImGui::BeginTable("##clicktbl", 5,
+            ImGuiTableFlags_Borders | ImGuiTableFlags_ScrollY |
+            ImGuiTableFlags_RowBg   | ImGuiTableFlags_SizingFixedFit,
+            ImVec2(0.0f, tableH)))
+    {
+        ImGui::TableSetupScrollFreeze(0, 1);
+        ImGui::TableSetupColumn("#",        ImGuiTableColumnFlags_WidthFixed,   28.0f);
+        ImGui::TableSetupColumn("X %",      ImGuiTableColumnFlags_WidthFixed,   90.0f);
+        ImGui::TableSetupColumn("Y %",      ImGuiTableColumnFlags_WidthFixed,   90.0f);
+        ImGui::TableSetupColumn("Delay ms", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("",         ImGuiTableColumnFlags_WidthFixed,   36.0f);
+        ImGui::TableHeadersRow();
+
+        for (int ci = 0; ci < (int)s_EditorMacro.clicks.size(); ++ci) {
+            auto& c = s_EditorMacro.clicks[ci];
+            ImGui::TableNextRow();
+            ImGui::PushID(ci);
+
+            ImGui::TableSetColumnIndex(0);
+            ImGui::Text("%d", ci + 1);
+
+            ImGui::TableSetColumnIndex(1);
+            float xPct = c.relX * 100.0f;
+            ImGui::SetNextItemWidth(-1.0f);
+            if (ImGui::InputFloat("##cx", &xPct, 0.0f, 0.0f, "%.1f"))
+                c.relX = std::clamp(xPct, 0.0f, 100.0f) / 100.0f;
+
+            ImGui::TableSetColumnIndex(2);
+            float yPct = c.relY * 100.0f;
+            ImGui::SetNextItemWidth(-1.0f);
+            if (ImGui::InputFloat("##cy", &yPct, 0.0f, 0.0f, "%.1f"))
+                c.relY = std::clamp(yPct, 0.0f, 100.0f) / 100.0f;
+
+            ImGui::TableSetColumnIndex(3);
+            ImGui::SetNextItemWidth(-1.0f);
+            if (ci == 0) {
+                ImGui::TextDisabled("0");
+            } else {
+                ImGui::InputInt("##cd", &c.delayMs);
+                c.delayMs = std::max(0, c.delayMs);
+            }
+
+            ImGui::TableSetColumnIndex(4);
+            if (ImGui::SmallButton("Del")) {
+                s_EditorMacro.clicks.erase(s_EditorMacro.clicks.begin() + ci);
+                --ci;
+            }
+
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
+    }
+
+    // Footer buttons
+    if (ImGui::Button("Save")) {
+        s_EditorMacro.name = s_EditorNameBuf;
+        g_Macros[s_EditorIndex] = s_EditorMacro;
+        SA_SaveMacros();
+        s_EditorOpen = false;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel")) {
+        s_EditorOpen = false;
+    }
+
+    ImGui::End();
+}
+
 void UI_RenderOverlay()
 {
+    UI_RenderMacroEditor();
+
     // ---- Compass widget (shown when navigating OR when unlocked for repositioning) ----
     if (Navigator_IsActive() || !g_Config.compassWinLocked) {
         constexpr float kSize   = 150.0f;
