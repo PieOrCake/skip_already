@@ -8,6 +8,7 @@
 #include "MapData.h"
 #include "Navigator.h"
 #include <cstring>
+#include <cmath>
 
 static int  s_EditIndex     = -1;
 static char s_EditName[128] = {};
@@ -198,25 +199,60 @@ void UI_RenderOverlay()
 
     Macro& m = g_Macros[idx];
 
-    ImGui::SetNextWindowPos(
-        ImVec2((io.DisplaySize.x - w) * 0.5f, io.DisplaySize.y - 80.0f - 60.0f),
-        ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(w, 80.0f), ImGuiCond_Always);
-    ImGui::SetNextWindowBgAlpha(0.85f);
+    float    pw  = 340.0f;
+    float    ph  = 110.0f;
 
-    ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration |
-                             ImGuiWindowFlags_NoMove        |
-                             ImGuiWindowFlags_NoSavedSettings;
+    // Determine initial position (auto-centre if never saved)
+    float px = (g_Config.proximityWinX < 0.0f)
+        ? (io.DisplaySize.x - pw) * 0.5f
+        : g_Config.proximityWinX;
+    float py = (g_Config.proximityWinY < 0.0f)
+        ? io.DisplaySize.y - ph - 60.0f
+        : g_Config.proximityWinY;
 
-    if (ImGui::Begin("##SkipPrompt", nullptr, flags)) {
-        ImGui::Text("Skip: %s", m.name.c_str());
-        ImGui::Spacing();
-        if (ImGui::Button("Run macro")) {
-            MacroPlayer_Play(m);
-            ProximityMonitor_Dismiss(idx);
+    // When locked, enforce the saved position every frame.
+    // When unlocked, only position on first appearance.
+    if (g_Config.proximityWinLocked)
+        ImGui::SetNextWindowPos(ImVec2(px, py), ImGuiCond_Always);
+    else
+        ImGui::SetNextWindowPos(ImVec2(px, py), ImGuiCond_Appearing);
+
+    ImGui::SetNextWindowSize(ImVec2(pw, ph), ImGuiCond_Always);
+    ImGui::SetNextWindowBgAlpha(0.88f);
+
+    ImGuiWindowFlags promptFlags = ImGuiWindowFlags_NoDecoration |
+                                   ImGuiWindowFlags_NoSavedSettings;
+    if (g_Config.proximityWinLocked) promptFlags |= ImGuiWindowFlags_NoMove;
+
+    if (ImGui::Begin("##SkipPrompt", nullptr, promptFlags)) {
+        // Save position when dragged (unlocked only)
+        if (!g_Config.proximityWinLocked) {
+            ImVec2 wp = ImGui::GetWindowPos();
+            if (fabsf(wp.x - px) > 0.5f || fabsf(wp.y - py) > 0.5f) {
+                g_Config.proximityWinX = wp.x;
+                g_Config.proximityWinY = wp.y;
+                SA_SaveConfig();
+            }
         }
-        ImGui::SameLine();
-        if (ImGui::Button("Skip this time")) {
+
+        // Macro label
+        ImGui::TextColored(ImVec4(0.9f, 0.8f, 0.3f, 1.0f), "%s", m.name.c_str());
+        ImGui::Separator();
+        ImGui::Spacing();
+
+        // "Run macro" only shown when interact-trigger is OFF
+        if (!m.interactTrigger) {
+            if (ImGui::Button("Run macro")) {
+                MacroPlayer_Play(m);
+                ProximityMonitor_Dismiss(idx);
+            }
+            ImGui::SameLine();
+        } else {
+            ImGui::TextDisabled("(Press interact key to run)");
+            ImGui::SameLine();
+        }
+
+        if (ImGui::Button("Interact normally")) {
             ProximityMonitor_Dismiss(idx);
         }
         ImGui::SameLine();
