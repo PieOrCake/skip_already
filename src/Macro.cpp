@@ -22,7 +22,7 @@ void LoadMacros(const std::filesystem::path& path)
             m.position.X      = item["position"].value("x", 0.0f);
             m.position.Y      = item["position"].value("y", 0.0f);
             m.position.Z      = item["position"].value("z", 0.0f);
-            m.proximityRadius = item.value("radius", 200.0f);
+            m.proximityRadius = item.value("radius", 0.85f);
             m.repeatCount     = item.value("repeat", 1);
             m.enabled         = item.value("enabled", true);
             m.mapId           = item.value("mapId",    (uint32_t)0);
