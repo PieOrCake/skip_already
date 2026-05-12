@@ -40,6 +40,9 @@ static void AddonLoad(AddonAPI_t* aAPI)
 
     g_MumbleLink = (Mumble::Data*)APIDefs->DataLink_Get(DL_MUMBLE_LINK);
 
+    g_GameHwnd = FindWindowA("ArenaNet_Dx_Window_Class", nullptr);
+    if (!g_GameHwnd) g_GameHwnd = FindWindowA("ArenaNet_Gr_Window_Class", nullptr);
+
     LoadMacros(MacrosFilePath());
 
     APIDefs->GUI_Register(RT_Render,        UI_RenderOverlay);

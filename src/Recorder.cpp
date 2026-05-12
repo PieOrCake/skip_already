@@ -1,7 +1,63 @@
 #include "Recorder.h"
+#include "Shared.h"
+#include <chrono>
 
-UINT Recorder_WndProc(HWND /*hWnd*/, UINT uMsg, WPARAM /*wParam*/, LPARAM /*lParam*/)
+static bool   s_Active = false;
+static Macro  s_Current;
+static std::chrono::steady_clock::time_point s_LastClickTime;
+
+bool Recorder_IsActive() { return s_Active; }
+
+void Recorder_Start(const std::string& name)
 {
-    // TODO: implement recording logic
-    return uMsg;
+    s_Current        = {};
+    s_Current.name   = name;
+    if (g_MumbleLink) {
+        s_Current.position = g_MumbleLink->AvatarPosition;
+    }
+    s_LastClickTime = std::chrono::steady_clock::now();
+    s_Active        = true;
+}
+
+void Recorder_Stop()
+{
+    s_Active = false;
+    if (!s_Current.clicks.empty()) {
+        g_Macros.push_back(s_Current);
+    }
+    s_Current = {};
+}
+
+void Recorder_Cancel()
+{
+    s_Active  = false;
+    s_Current = {};
+}
+
+UINT Recorder_WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    if (!s_Active) return uMsg;
+    if (uMsg != WM_LBUTTONDOWN) return uMsg;
+
+    RECT rect = {};
+    GetClientRect(hWnd, &rect);
+    int winW = rect.right  - rect.left;
+    int winH = rect.bottom - rect.top;
+    if (winW <= 0 || winH <= 0) return uMsg;
+
+    int x = LOWORD(lParam);
+    int y = HIWORD(lParam);
+
+    auto now     = std::chrono::steady_clock::now();
+    int  delayMs = (int)std::chrono::duration_cast<std::chrono::milliseconds>(
+        now - s_LastClickTime).count();
+    s_LastClickTime = now;
+
+    ClickEvent e;
+    e.relX    = (float)x / (float)winW;
+    e.relY    = (float)y / (float)winH;
+    e.delayMs = delayMs;
+    s_Current.clicks.push_back(e);
+
+    return uMsg; // pass through — don't consume
 }
