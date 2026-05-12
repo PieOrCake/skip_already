@@ -12,8 +12,10 @@
 #include <cstring>
 #include <cmath>
 
-static int  s_EditIndex     = -1;
-static char s_EditName[128] = {};
+static bool  s_EditorOpen    = false;
+static int   s_EditorIndex   = -1;
+static Macro s_EditorMacro   = {};
+static char  s_EditorNameBuf[128] = {};
 
 void UI_RenderSettings()
 {
@@ -55,47 +57,32 @@ void UI_RenderSettings()
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("Auto-trigger when interact key is pressed near this NPC");
         ImGui::SameLine();
 
-        if (s_EditIndex == i) {
-            ImGui::SetNextItemWidth(200.0f);
-            ImGui::InputText("##name", s_EditName, sizeof(s_EditName));
-            ImGui::SameLine();
-            ImGui::SetNextItemWidth(70.0f);
-            ImGui::InputFloat("Radius", &m.proximityRadius, 10.0f, 50.0f, "%.0f");
-            ImGui::SameLine();
-            ImGui::SetNextItemWidth(50.0f);
-            ImGui::InputInt("Repeat", &m.repeatCount);
-            m.repeatCount = std::max(1, m.repeatCount);
-            ImGui::SameLine();
-            if (ImGui::Button("Save")) {
-                m.name      = s_EditName;
-                s_EditIndex = -1;
-                SA_SaveMacros();
-            }
+        // Show summary text
+        ImGui::Text("%s  (%.2fm, x%d, %d clicks)",
+            m.name.c_str(), m.proximityRadius, m.repeatCount, (int)m.clicks.size());
+        ImGui::SameLine();
+        if (Navigator_IsActive() && Navigator_TargetIndex() == i) {
+            if (ImGui::SmallButton("Stop nav")) Navigator_Stop();
         } else {
-            ImGui::Text("%s  (%.0f u, x%d, %d clicks)",
-                m.name.c_str(), m.proximityRadius, m.repeatCount, (int)m.clicks.size());
-            ImGui::SameLine();
-            if (Navigator_IsActive() && Navigator_TargetIndex() == i) {
-                if (ImGui::SmallButton("Stop nav")) Navigator_Stop();
-            } else {
-                if (ImGui::SmallButton("Navigate")) Navigator_Start(i);
-            }
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Edit")) {
-                s_EditIndex = i;
-                strncpy(s_EditName, m.name.c_str(), sizeof(s_EditName) - 1);
-                s_EditName[sizeof(s_EditName) - 1] = '\0';
-            }
-            ImGui::SameLine();
-            if (ImGui::SmallButton("Delete")) {
-                ProximityMonitor_OnMacroDeleted(i);
-                g_Macros.erase(g_Macros.begin() + i);
-                SA_SaveMacros();
-                if (s_EditIndex == i)             s_EditIndex = -1;
-                else if (s_EditIndex > i)          --s_EditIndex;
-                else if (s_EditIndex >= (int)g_Macros.size()) s_EditIndex = -1;
-                deleted = true;
-            }
+            if (ImGui::SmallButton("Navigate")) Navigator_Start(i);
+        }
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Edit")) {
+            s_EditorIndex = i;
+            s_EditorMacro = m;
+            strncpy(s_EditorNameBuf, m.name.c_str(), sizeof(s_EditorNameBuf) - 1);
+            s_EditorNameBuf[sizeof(s_EditorNameBuf) - 1] = '\0';
+            s_EditorOpen  = true;
+        }
+        ImGui::SameLine();
+        if (ImGui::SmallButton("Delete")) {
+            ProximityMonitor_OnMacroDeleted(i);
+            g_Macros.erase(g_Macros.begin() + i);
+            SA_SaveMacros();
+            if (s_EditorIndex == i)                         { s_EditorOpen = false; s_EditorIndex = -1; }
+            else if (s_EditorIndex > i)                     --s_EditorIndex;
+            else if (s_EditorIndex >= (int)g_Macros.size()) { s_EditorOpen = false; s_EditorIndex = -1; }
+            deleted = true;
         }
 
         ImGui::PopID();
