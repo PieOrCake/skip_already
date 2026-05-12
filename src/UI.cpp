@@ -262,7 +262,7 @@ void UI_RenderOverlay()
                     if (camLen > 0.001f) { camX /= camLen; camZ /= camLen; }
 
                     float dot   =  camX*toX + camZ*toZ;
-                    float cross =  camX*toZ - camZ*toX;
+                    float cross =  camZ*toX - camX*toZ; // negated: GW2 Z-axis handedness
                     float angle = atan2f(cross, dot);
 
                     float ar    = kRadius * 0.82f;
