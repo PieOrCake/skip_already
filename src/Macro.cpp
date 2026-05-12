@@ -25,6 +25,8 @@ void LoadMacros(const std::filesystem::path& path)
             m.proximityRadius = item.value("radius", 200.0f);
             m.repeatCount     = item.value("repeat", 1);
             m.enabled         = item.value("enabled", true);
+            m.mapId           = item.value("mapId",    (uint32_t)0);
+            m.interactTrigger = item.value("interact", false);
             for (auto& c : item["clicks"]) {
                 ClickEvent e;
                 e.relX    = c.value("rx", 0.0f);
@@ -50,6 +52,8 @@ void SaveMacros(const std::filesystem::path& path)
         item["radius"]   = m.proximityRadius;
         item["repeat"]   = m.repeatCount;
         item["enabled"]  = m.enabled;
+        item["mapId"]    = m.mapId;
+        item["interact"] = m.interactTrigger;
         item["clicks"]   = json::array();
         for (auto& c : m.clicks) {
             item["clicks"].push_back({ {"rx", c.relX}, {"ry", c.relY}, {"ms", c.delayMs} });

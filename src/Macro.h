@@ -3,6 +3,7 @@
 #include <vector>
 #include <filesystem>
 #include "mumble/Mumble.h"
+#include "MapData.h"
 
 struct ClickEvent {
     float relX;    // click X as fraction of window width (0.0–1.0)
@@ -16,7 +17,9 @@ struct Macro {
     float                  proximityRadius = 200.0f; // trigger distance in GW2 units
     std::vector<ClickEvent> clicks;
     int                    repeatCount = 1; // >1 for Mystic Forge
-    bool                   enabled     = true;
+    bool                   enabled          = true;
+    uint32_t               mapId            = 0;
+    bool                   interactTrigger  = false;
 };
 
 // Global macro list — owned by Macro.cpp

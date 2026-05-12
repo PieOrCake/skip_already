@@ -1,5 +1,6 @@
 #include "Recorder.h"
 #include "Shared.h"
+#include "MapData.h"
 #include <atomic>
 #include <chrono>
 #include <mutex>
@@ -15,11 +16,20 @@ bool Recorder_IsActive() { return s_Active; }
 void Recorder_Start(const std::string& name)
 {
     std::lock_guard<std::mutex> lock(s_Mutex);
-    s_Current        = {};
-    s_Current.name   = name;
+    s_Current      = {};
+    s_Current.name = name;
     if (g_MumbleLink) {
         s_Current.position = g_MumbleLink->AvatarPosition;
+        s_Current.mapId    = g_MumbleLink->Context.MapID;
     }
+    // Auto-label: "Map Name (x, z)" — overrides the empty placeholder name
+    const std::string& mapName = MapData::GetMapName(s_Current.mapId);
+    char buf[128];
+    snprintf(buf, sizeof(buf), "%s (%.0f, %.0f)",
+        mapName.c_str(),
+        s_Current.position.X,
+        s_Current.position.Z);
+    s_Current.name = buf;   // user-supplied name param is ignored; label is auto-generated
     s_LastClickTime = std::chrono::steady_clock::now();
     s_Active        = true;
 }
