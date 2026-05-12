@@ -11,6 +11,9 @@
 #include <algorithm>
 #include <cstring>
 #include <cmath>
+#include <chrono>
+
+static std::vector<SparkEntry> s_ActiveSparks; // accumulated across frames, faded out over time
 
 static bool  s_EditorOpen    = false;
 static int   s_EditorIndex   = -1;
@@ -419,6 +422,32 @@ void UI_RenderOverlay()
 {
     UI_RenderClickOverlay();
     UI_RenderMacroEditor();
+
+    // ---- Click sparkles (visual confirmation of each synthetic click during playback) ----
+    MacroPlayer_DrainSparks(s_ActiveSparks);
+    if (!s_ActiveSparks.empty()) {
+        constexpr float kDur = 0.5f;
+        float now = std::chrono::duration<float>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+        ImDrawList* fdl = ImGui::GetForegroundDrawList();
+        s_ActiveSparks.erase(
+            std::remove_if(s_ActiveSparks.begin(), s_ActiveSparks.end(),
+                [&](const SparkEntry& s) {
+                    // t was recorded using steady_clock epoch from MacroPlayer;
+                    // compute age via the same epoch offset stored there.
+                    // Simplest: store absolute since_epoch seconds in SparkEntry.
+                    float age = now - s.t;
+                    if (age >= kDur) return true;
+                    float frac  = age / kDur;
+                    float alpha = (1.0f - frac) * 255.0f;
+                    float ring  = frac * 32.0f;
+                    ImU32 col   = IM_COL32(255, 220, 60, (int)alpha);
+                    fdl->AddCircle(ImVec2(s.x, s.y), std::max(1.0f, ring), col, 16, 2.0f);
+                    fdl->AddCircleFilled(ImVec2(s.x, s.y), std::max(1.0f, 5.0f*(1.0f-frac)), col, 8);
+                    return false;
+                }),
+            s_ActiveSparks.end());
+    }
 
     // ---- Compass widget (shown when navigating OR when unlocked for repositioning) ----
     if (Navigator_IsActive() || !g_Config.compassWinLocked) {

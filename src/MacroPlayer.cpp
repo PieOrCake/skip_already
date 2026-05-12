@@ -3,11 +3,21 @@
 #include <thread>
 #include <atomic>
 #include <chrono>
+#include <mutex>
 
 static std::atomic<bool> s_Playing      { false };
 static std::atomic<bool> s_StopRequest  { false };
 static std::atomic<int>  s_CurrentRepeat{ 0 };
 static std::atomic<int>  s_TotalRepeats { 0 };
+
+static std::mutex              s_SparkMutex;
+static std::vector<SparkEntry> s_SparkQueue;
+
+static float SparkNow()
+{
+    return std::chrono::duration<float>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 
 static void PlayThread(Macro macro, int initialDelayMs)
 {
@@ -44,6 +54,10 @@ static void PlayThread(Macro macro, int initialDelayMs)
 
             APIDefs->WndProc_SendToGameOnly(g_GameHwnd, WM_MOUSEMOVE,   0,          lp);
             APIDefs->WndProc_SendToGameOnly(g_GameHwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp);
+            {
+                std::lock_guard<std::mutex> lk(s_SparkMutex);
+                s_SparkQueue.push_back({ (float)px, (float)py, SparkNow() });
+            }
             std::this_thread::sleep_for(std::chrono::milliseconds(50));
             APIDefs->WndProc_SendToGameOnly(g_GameHwnd, WM_LBUTTONUP,   0,          lp);
         }
@@ -71,3 +85,10 @@ void MacroPlayer_Stop()           { s_StopRequest = true; }
 bool MacroPlayer_IsPlaying()      { return s_Playing; }
 int  MacroPlayer_CurrentRepeat()  { return s_CurrentRepeat; }
 int  MacroPlayer_TotalRepeats()   { return s_TotalRepeats; }
+
+void MacroPlayer_DrainSparks(std::vector<SparkEntry>& out)
+{
+    std::lock_guard<std::mutex> lk(s_SparkMutex);
+    out.insert(out.end(), s_SparkQueue.begin(), s_SparkQueue.end());
+    s_SparkQueue.clear();
+}

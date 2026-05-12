@@ -1,5 +1,8 @@
 #pragma once
 #include "Macro.h"
+#include <vector>
+
+struct SparkEntry { float x, y, t; }; // client coords + timestamp (seconds, steady_clock)
 
 // Begin playing a macro (non-blocking — spawns a thread).
 // initialDelayMs: optional delay before the first click (e.g. wait for NPC dialog to open).
@@ -17,3 +20,6 @@ int  MacroPlayer_TotalRepeats();
 
 // Signal stop and block until playback thread finishes (call from AddonUnload)
 void MacroPlayer_WaitStop();
+
+// Drain pending click sparkles into out (call from render thread each frame)
+void MacroPlayer_DrainSparks(std::vector<SparkEntry>& out);
