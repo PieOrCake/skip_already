@@ -1,7 +1,7 @@
 #pragma once
 
-/// Called every frame — renders the in-game overlay.
-void UI_RenderOverlay();
-
-/// Called when the Nexus options panel is open — renders the settings UI.
+// Registered with Nexus for the options panel
 void UI_RenderSettings();
+
+// Registered with Nexus for in-game overlay (proximity prompt + playback bar)
+void UI_RenderOverlay();
