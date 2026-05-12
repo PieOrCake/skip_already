@@ -1,5 +1,6 @@
 #include "UI.h"
 #include "imgui.h"
+#include "Projection.h"
 #include "Macro.h"
 #include "Recorder.h"
 #include "ProximityMonitor.h"
@@ -292,6 +293,72 @@ void UI_RenderOverlay()
         ImGui::End();
     }
     // ---- End compass widget ----
+
+    // In-world NPC marker (drawn when navigator is active and on correct map)
+    if (Navigator_IsActive() && Navigator_OnCorrectMap() && g_MumbleLink) {
+        int    tIdx  = Navigator_TargetIndex();
+        if (tIdx >= 0 && tIdx < (int)g_Macros.size()) {
+            Vector3 markerPos = g_Macros[tIdx].position;
+            markerPos.Y += 2.5f; // float above ground level
+
+            ImGuiIO& io = ImGui::GetIO();
+            ImVec2   screen;
+            if (WorldToScreen(markerPos, *g_MumbleLink, g_CameraFOV,
+                              io.DisplaySize.x, io.DisplaySize.y, screen))
+            {
+                const float margin = 60.0f;
+                if (screen.x >= -margin && screen.x <= io.DisplaySize.x + margin &&
+                    screen.y >= -margin && screen.y <= io.DisplaySize.y + margin)
+                {
+                    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+
+                    // Pulsing scale
+                    float t     = (float)fmod(ImGui::GetTime() * 2.0, 1.0);
+                    float pulse = 0.75f + 0.25f * sinf(t * 3.14159f * 2.0f);
+                    float s     = 14.0f * pulse;
+
+                    ImU32 fill    = IM_COL32(255, 200,  50, 210);
+                    ImU32 outline = IM_COL32(255, 255, 255, 240);
+                    ImU32 stem    = IM_COL32(255, 200,  50, 160);
+
+                    // Vertical stem from marker down to ground position
+                    Vector3 groundWorld = g_Macros[tIdx].position;
+                    ImVec2  groundPos;
+                    if (WorldToScreen(groundWorld, *g_MumbleLink, g_CameraFOV,
+                                      io.DisplaySize.x, io.DisplaySize.y, groundPos))
+                    {
+                        dl->AddLine(ImVec2(screen.x, screen.y + s),
+                                    ImVec2(groundPos.x, groundPos.y),
+                                    stem, 1.5f);
+                    }
+
+                    // Diamond fill
+                    dl->AddQuadFilled(
+                        ImVec2(screen.x,     screen.y - s),
+                        ImVec2(screen.x + s, screen.y    ),
+                        ImVec2(screen.x,     screen.y + s),
+                        ImVec2(screen.x - s, screen.y    ),
+                        fill);
+
+                    // Diamond outline
+                    dl->AddQuad(
+                        ImVec2(screen.x,     screen.y - s),
+                        ImVec2(screen.x + s, screen.y    ),
+                        ImVec2(screen.x,     screen.y + s),
+                        ImVec2(screen.x - s, screen.y    ),
+                        outline, 1.5f);
+
+                    // Macro name label below diamond
+                    const char* label = g_Macros[tIdx].name.c_str();
+                    ImVec2 textSz = ImGui::CalcTextSize(label);
+                    dl->AddText(
+                        ImVec2(screen.x - textSz.x * 0.5f, screen.y + s + 5.0f),
+                        IM_COL32(255, 255, 255, 220),
+                        label);
+                }
+            }
+        }
+    }
 
     ProximityMonitor_Tick();
 
