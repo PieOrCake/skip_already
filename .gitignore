@@ -1,0 +1,6 @@
+build/
+*.dll
+*.o
+*.obj
+handover.md
+CLAUDE.md

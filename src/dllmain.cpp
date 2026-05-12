@@ -1,0 +1,92 @@
+#include <windows.h>
+#include <shellapi.h>
+#include <string>
+#include <vector>
+#include <fstream>
+#include <filesystem>
+#include <chrono>
+#include <atomic>
+#include <thread>
+#include <mutex>
+#include <nlohmann/json.hpp>
+
+#include "nexus/Nexus.h"
+#include "mumble/Mumble.h"
+#include "imgui.h"
+#include "Shared.h"
+#include "Macro.h"
+#include "Recorder.h"
+#include "ProximityMonitor.h"
+#include "MacroPlayer.h"
+#include "UI.h"
+
+#define V_MAJOR    0
+#define V_MINOR    1
+#define V_BUILD    0
+#define V_REVISION 0
+
+AddonAPI_t*   APIDefs     = nullptr;
+Mumble::Data* g_MumbleLink = nullptr;
+HWND          g_GameHwnd  = nullptr;
+
+static std::filesystem::path MacrosFilePath()
+{
+    return std::filesystem::path(APIDefs->Paths_GetAddonDirectory("SkipAlready")) / "macros.json";
+}
+
+static void AddonLoad(AddonAPI_t* aAPI)
+{
+    APIDefs = aAPI;
+
+    ImGui::SetCurrentContext((ImGuiContext*)APIDefs->ImguiContext);
+    ImGui::SetAllocatorFunctions(
+        (void* (*)(size_t, void*))APIDefs->ImguiMalloc,
+        (void (*)(void*, void*))APIDefs->ImguiFree);
+
+    g_MumbleLink = (Mumble::Data*)APIDefs->DataLink_Get(DL_MUMBLE_LINK);
+
+    LoadMacros(MacrosFilePath());
+
+    APIDefs->GUI_Register(RT_Render,        UI_RenderOverlay);
+    APIDefs->GUI_Register(RT_OptionsRender, UI_RenderSettings);
+
+    APIDefs->WndProc_Register(Recorder_WndProc);
+
+    ProximityMonitor_Start();
+}
+
+static void AddonUnload()
+{
+    ProximityMonitor_Stop();
+
+    APIDefs->WndProc_Deregister(Recorder_WndProc);
+    APIDefs->GUI_Deregister(UI_RenderOverlay);
+    APIDefs->GUI_Deregister(UI_RenderSettings);
+
+    SaveMacros(MacrosFilePath());
+
+    APIDefs = nullptr;
+}
+
+extern "C" __declspec(dllexport) AddonDefinition_t* GetAddonDef()
+{
+    static AddonDefinition_t def = {};
+    def.Signature         = 0x534B4950; // 'SKIP'
+    def.APIVersion        = NEXUS_API_VERSION;
+    def.Name              = "SkipAlready";
+    def.Version           = { V_MAJOR, V_MINOR, V_BUILD, V_REVISION };
+    def.Author            = "PieOrCake.7635";
+    def.Description       = "Record and auto-replay NPC interaction macros.";
+    def.Load              = AddonLoad;
+    def.Unload            = AddonUnload;
+    def.Flags             = AF_None;
+    def.Provider          = UP_GitHub;
+    def.UpdateLink        = "https://github.com/PieOrCake/skip_already";
+    return &def;
+}
+
+BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID)
+{
+    if (reason == DLL_PROCESS_ATTACH) DisableThreadLibraryCalls(hModule);
+    return TRUE;
+}
