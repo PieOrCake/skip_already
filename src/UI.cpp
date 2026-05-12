@@ -169,17 +169,30 @@ void UI_RenderSettings()
     ImGui::SameLine();
 
     if (g_CapturingInteractKey) {
-        ImGui::TextColored(ImVec4(1.0f, 1.0f, 0.0f, 1.0f), "Press any key...");
+        ImGui::TextColored(ImVec4(1.0f, 1.0f, 0.0f, 1.0f), "Press any key or mouse button...");
         ImGui::SameLine();
         if (ImGui::SmallButton("Cancel")) {
             g_CapturingInteractKey = false;
         }
     } else {
-        char keyName[64] = {};
-        UINT scanCode = MapVirtualKeyA(g_Config.interactKey, MAPVK_VK_TO_VSC);
-        GetKeyNameTextA((LONG)(scanCode << 16), keyName, sizeof(keyName));
-        if (keyName[0] == '\0')
-            snprintf(keyName, sizeof(keyName), "Key 0x%02X", g_Config.interactKey);
+        // Display name for the configured key or mouse button
+        const char* keyName = nullptr;
+        char        keyBuf[64] = {};
+        switch (g_Config.interactKey) {
+            case VK_LBUTTON:  keyName = "Left Mouse Button";   break;
+            case VK_RBUTTON:  keyName = "Right Mouse Button";  break;
+            case VK_MBUTTON:  keyName = "Middle Mouse Button"; break;
+            case VK_XBUTTON1: keyName = "Mouse Button 4";      break;
+            case VK_XBUTTON2: keyName = "Mouse Button 5";      break;
+            default: {
+                UINT scanCode = MapVirtualKeyA(g_Config.interactKey, MAPVK_VK_TO_VSC);
+                GetKeyNameTextA((LONG)(scanCode << 16), keyBuf, sizeof(keyBuf));
+                if (keyBuf[0] == '\0')
+                    snprintf(keyBuf, sizeof(keyBuf), "Key 0x%02X", g_Config.interactKey);
+                keyName = keyBuf;
+                break;
+            }
+        }
         ImGui::Text("%s", keyName);
         ImGui::SameLine();
         if (ImGui::SmallButton("Change")) {

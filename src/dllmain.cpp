@@ -37,27 +37,43 @@ static std::filesystem::path ConfigFilePath()
     return std::filesystem::path(APIDefs->Paths_GetAddonDirectory("SkipAlready")) / "config.json";
 }
 
+// Map a mouse-button WM_ message to the corresponding VK code (0 if not a mouse button).
+static uint16_t MouseMsgToVK(UINT uMsg, WPARAM wParam)
+{
+    switch (uMsg) {
+        case WM_LBUTTONDOWN: return VK_LBUTTON;
+        case WM_RBUTTONDOWN: return VK_RBUTTON;
+        case WM_MBUTTONDOWN: return VK_MBUTTON;
+        case WM_XBUTTONDOWN:
+            return (GET_XBUTTON_WPARAM(wParam) == XBUTTON1) ? VK_XBUTTON1 : VK_XBUTTON2;
+        default: return 0;
+    }
+}
+
 static UINT Interact_WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
-    if (uMsg == WM_KEYDOWN || uMsg == WM_SYSKEYDOWN) {
-        // Key-capture mode: record the next key for the interact-key setting
-        if (g_CapturingInteractKey) {
-            g_Config.interactKey   = (uint16_t)wParam;
-            g_CapturingInteractKey = false;
-            SA_SaveConfig();
-            return 0; // consume — don't let the game see this keypress
-        }
+    bool     isKey     = (uMsg == WM_KEYDOWN || uMsg == WM_SYSKEYDOWN);
+    uint16_t mouseVK   = MouseMsgToVK(uMsg, wParam);
+    bool     isMouse   = (mouseVK != 0);
 
-        // Interact-trigger: player pressed the configured interact key
-        if ((uint16_t)wParam == g_Config.interactKey) {
-            if (lParam & (1 << 30)) return uMsg; // ignore key-repeat, first press only
-            int idx = ProximityMonitor_TriggeredIndex();
-            if (idx >= 0 && idx < (int)g_Macros.size() && g_Macros[idx].interactTrigger) {
-                // Pass key through to game (opens NPC dialog), then fire macro after delay
-                MacroPlayer_Play(g_Macros[idx], 250);
-                ProximityMonitor_Dismiss(idx);
-                // Return uMsg (not 0) — game must see F to open the dialog
-            }
+    if (!isKey && !isMouse) return uMsg;
+
+    if (g_CapturingInteractKey) {
+        g_Config.interactKey   = isKey ? (uint16_t)wParam : mouseVK;
+        g_CapturingInteractKey = false;
+        SA_SaveConfig();
+        return 0; // consume — don't let the game see this press
+    }
+
+    uint16_t pressedVK = isKey ? (uint16_t)wParam : mouseVK;
+
+    if (isKey && (lParam & (1 << 30))) return uMsg; // ignore keyboard auto-repeat
+
+    if (pressedVK == g_Config.interactKey) {
+        int idx = ProximityMonitor_TriggeredIndex();
+        if (idx >= 0 && idx < (int)g_Macros.size() && g_Macros[idx].interactTrigger) {
+            MacroPlayer_Play(g_Macros[idx], 250);
+            ProximityMonitor_Dismiss(idx);
         }
     }
     return uMsg;
