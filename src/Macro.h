@@ -13,7 +13,7 @@ struct ClickEvent {
 struct Macro {
     std::string            name;
     Vector3                position;       // MumbleLink world coords at recording time
-    float                  proximityRadius = 5.0f; // trigger distance in MumbleLink metres (~NPC interaction range)
+    float                  proximityRadius = 2.5f; // trigger distance in MumbleLink metres (~NPC interaction range)
     std::vector<ClickEvent> clicks;
     int                    repeatCount = 1; // >1 for Mystic Forge
     bool                   enabled          = true;
