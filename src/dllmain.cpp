@@ -90,7 +90,7 @@ static UINT Interact_WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
     if (pressedVK == g_Config.interactKey) {
         int idx = ProximityMonitor_TriggeredIndex();
         if (idx >= 0 && idx < (int)g_Macros.size() && g_Macros[idx].interactTrigger) {
-            MacroPlayer_Play(g_Macros[idx], 250);
+            MacroPlayer_Play(g_Macros[idx], g_Macros[idx].initialDelayMs);
             // No dismiss here — the proximity window auto-dismisses when playback ends
         }
     }

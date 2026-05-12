@@ -245,6 +245,10 @@ static void UI_RenderMacroEditor()
     ImGui::InputInt("Repeat count", &s_EditorMacro.repeatCount);
     s_EditorMacro.repeatCount = std::max(1, s_EditorMacro.repeatCount);
 
+    ImGui::SetNextItemWidth(80.0f);
+    ImGui::InputInt("Initial delay (ms)", &s_EditorMacro.initialDelayMs);
+    s_EditorMacro.initialDelayMs = std::max(0, s_EditorMacro.initialDelayMs);
+
     ImGui::Separator();
     ImGui::Text("%d clicks:", (int)s_EditorMacro.clicks.size());
 

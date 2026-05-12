@@ -15,7 +15,8 @@ struct Macro {
     Vector3                position;       // MumbleLink world coords at recording time
     float                  proximityRadius = 1.6f; // trigger distance in MumbleLink metres (~NPC interaction range)
     std::vector<ClickEvent> clicks;
-    int                    repeatCount = 1; // >1 for Mystic Forge
+    int                    repeatCount    = 1;   // >1 for Mystic Forge
+    int                    initialDelayMs = 500; // ms to wait after interact key before first click
     bool                   enabled          = true;
     uint32_t               mapId            = 0;
     bool                   interactTrigger  = false;

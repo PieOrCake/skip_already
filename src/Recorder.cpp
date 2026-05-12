@@ -39,8 +39,13 @@ void Recorder_Stop()
     std::lock_guard<std::mutex> lock(s_Mutex);
     if (!s_Current.clicks.empty())
         s_Current.clicks.pop_back(); // last click is always the Stop Recording button
-    if (!s_Current.clicks.empty())
+    if (!s_Current.clicks.empty()) {
+        // Reset all inter-click delays to 500ms — recorded timing reflects mouse speed,
+        // not dialog progression speed. Users tune these in the editor as needed.
+        for (int i = 1; i < (int)s_Current.clicks.size(); ++i)
+            s_Current.clicks[i].delayMs = 500;
         g_Macros.push_back(std::move(s_Current));
+    }
     s_Current = {};
 }
 

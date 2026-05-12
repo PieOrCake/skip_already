@@ -22,8 +22,9 @@ void LoadMacros(const std::filesystem::path& path)
             m.position.X      = item["position"].value("x", 0.0f);
             m.position.Y      = item["position"].value("y", 0.0f);
             m.position.Z      = item["position"].value("z", 0.0f);
-            m.proximityRadius = item.value("radius", 1.6f);
-            m.repeatCount     = item.value("repeat", 1);
+            m.proximityRadius  = item.value("radius",       1.6f);
+            m.repeatCount      = item.value("repeat",       1);
+            m.initialDelayMs   = item.value("initialDelay", 500);
             m.enabled         = item.value("enabled", true);
             m.mapId           = item.value("mapId",    (uint32_t)0);
             m.interactTrigger = item.value("interact", false);
@@ -49,8 +50,9 @@ void SaveMacros(const std::filesystem::path& path)
         json item;
         item["name"]     = m.name;
         item["position"] = { {"x", m.position.X}, {"y", m.position.Y}, {"z", m.position.Z} };
-        item["radius"]   = m.proximityRadius;
-        item["repeat"]   = m.repeatCount;
+        item["radius"]        = m.proximityRadius;
+        item["repeat"]        = m.repeatCount;
+        item["initialDelay"]  = m.initialDelayMs;
         item["enabled"]  = m.enabled;
         item["mapId"]    = m.mapId;
         item["interact"] = m.interactTrigger;
