@@ -229,51 +229,57 @@ void UI_RenderOverlay()
 
             if (!Navigator_OnCorrectMap()) {
                 dl->AddCircle(centre, kRadius, IM_COL32(120, 120, 120, 160), 64, 1.5f);
-                ImGui::SetCursorPosY(kSize * 0.5f - 8.0f);
+                ImGui::SetCursorPosY(kSize * 0.5f - 8.0f - ImGui::GetStyle().WindowPadding.y);
                 ImGui::SetCursorPosX((kSize - ImGui::CalcTextSize("Wrong map").x) * 0.5f);
                 ImGui::TextDisabled("Wrong map");
             } else if (!g_MumbleLink) {
                 dl->AddCircle(centre, kRadius, IM_COL32(120, 120, 120, 160), 64, 1.5f);
             } else {
-                int    tIdx  = Navigator_TargetIndex();
-                const Vector3& tPos   = g_Macros[tIdx].position;
-                const Vector3& pPos   = g_MumbleLink->AvatarPosition;
-                const Vector3& camFwd = g_MumbleLink->CameraFront;
+                int tIdx = Navigator_TargetIndex();
+                if (tIdx < 0 || tIdx >= (int)g_Macros.size()) {
+                    // Stale navigator index — stop navigation
+                    Navigator_Stop();
+                } else {
+                    const Vector3& tPos   = g_Macros[tIdx].position;
+                    const Vector3& pPos   = g_MumbleLink->AvatarPosition;
+                    const Vector3& camFwd = g_MumbleLink->CameraFront;
 
-                float toX = tPos.X - pPos.X;
-                float toZ = tPos.Z - pPos.Z;
-                float len = sqrtf(toX*toX + toZ*toZ);
-                if (len > 0.001f) { toX /= len; toZ /= len; }
+                    float toX = tPos.X - pPos.X;
+                    float toZ = tPos.Z - pPos.Z;
+                    float len = sqrtf(toX*toX + toZ*toZ);
+                    if (len > 0.001f) { toX /= len; toZ /= len; }
 
-                float camX = camFwd.X;
-                float camZ = camFwd.Z;
-                float camLen = sqrtf(camX*camX + camZ*camZ);
-                if (camLen > 0.001f) { camX /= camLen; camZ /= camLen; }
+                    float camX = camFwd.X;
+                    float camZ = camFwd.Z;
+                    float camLen = sqrtf(camX*camX + camZ*camZ);
+                    if (camLen > 0.001f) { camX /= camLen; camZ /= camLen; }
 
-                float dot   =  camX*toX + camZ*toZ;
-                float cross =  camX*toZ - camZ*toX;
-                float angle = atan2f(cross, dot);
+                    float dot   =  camX*toX + camZ*toZ;
+                    float cross =  camX*toZ - camZ*toX;
+                    float angle = atan2f(cross, dot);
 
-                float ar   = kRadius * 0.82f;
-                float tipX = centre.x + sinf(angle) * ar;
-                float tipY = centre.y - cosf(angle) * ar;
-                float tailX = centre.x - sinf(angle) * ar * 0.45f;
-                float tailY = centre.y + cosf(angle) * ar * 0.45f;
-                float perpX = cosf(angle) * 7.0f;
-                float perpY = sinf(angle) * 7.0f;
+                    float ar   = kRadius * 0.82f;
+                    float tipX = centre.x + sinf(angle) * ar;
+                    float tipY = centre.y - cosf(angle) * ar;
+                    float tailX = centre.x - sinf(angle) * ar * 0.45f;
+                    float tailY = centre.y + cosf(angle) * ar * 0.45f;
+                    float perpX = cosf(angle) * 7.0f;
+                    float perpY = sinf(angle) * 7.0f;
 
-                dl->AddCircle(centre, kRadius, IM_COL32(200, 200, 200, 200), 64, 1.5f);
-                // North dot (straight ahead = camera forward)
-                dl->AddCircleFilled(ImVec2(centre.x, centre.y - kRadius + 6.0f), 3.0f,
-                                    IM_COL32(180, 180, 180, 200));
+                    dl->AddCircle(centre, kRadius, IM_COL32(200, 200, 200, 200), 64, 1.5f);
+                    // North dot (straight ahead = camera forward)
+                    dl->AddCircleFilled(ImVec2(centre.x, centre.y - kRadius + 6.0f), 3.0f,
+                                        IM_COL32(180, 180, 180, 200));
 
-                dl->AddLine(ImVec2(tailX, tailY), ImVec2(tipX, tipY),
-                            IM_COL32(255, 200, 50, 255), 2.5f);
-                dl->AddTriangleFilled(
-                    ImVec2(tipX, tipY),
-                    ImVec2(tipX - sinf(angle)*13.0f - perpX, tipY + cosf(angle)*13.0f - perpY),
-                    ImVec2(tipX - sinf(angle)*13.0f + perpX, tipY + cosf(angle)*13.0f + perpY),
-                    IM_COL32(255, 200, 50, 255));
+                    dl->AddLine(ImVec2(tailX, tailY),
+                                ImVec2(tipX - sinf(angle)*13.0f, tipY + cosf(angle)*13.0f),
+                                IM_COL32(255, 200, 50, 255), 2.5f);
+                    dl->AddTriangleFilled(
+                        ImVec2(tipX, tipY),
+                        ImVec2(tipX - sinf(angle)*13.0f - perpX, tipY + cosf(angle)*13.0f - perpY),
+                        ImVec2(tipX - sinf(angle)*13.0f + perpX, tipY + cosf(angle)*13.0f + perpY),
+                        IM_COL32(255, 200, 50, 255));
+                }
             }
 
             // Cancel button below compass circle
