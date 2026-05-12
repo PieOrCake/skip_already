@@ -7,6 +7,7 @@
 #include "Shared.h"
 #include "MapData.h"
 #include "Navigator.h"
+#include <algorithm>
 #include <cstring>
 #include <cmath>
 
@@ -209,6 +210,10 @@ void UI_RenderOverlay()
     float py = (g_Config.proximityWinY < 0.0f)
         ? io.DisplaySize.y - ph - 60.0f
         : g_Config.proximityWinY;
+
+    // Clamp to screen so a saved position from a different resolution stays visible
+    px = std::max(0.0f, std::min(px, io.DisplaySize.x - pw));
+    py = std::max(0.0f, std::min(py, io.DisplaySize.y - ph));
 
     // When locked, enforce the saved position every frame.
     // When unlocked, only position on first appearance.
