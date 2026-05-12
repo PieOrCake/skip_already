@@ -17,7 +17,9 @@ void UI_RenderSettings()
     ImGui::Separator();
 
     // ---- Recording section ----
-    if (!Recorder_IsActive()) {
+    if (MacroPlayer_IsPlaying()) {
+        ImGui::TextDisabled("Recording unavailable during playback.");
+    } else if (!Recorder_IsActive()) {
         ImGui::InputText("New macro name", s_NewName, sizeof(s_NewName));
         ImGui::SameLine();
         if (ImGui::Button("Start Recording")) {
@@ -76,10 +78,12 @@ void UI_RenderSettings()
             if (ImGui::SmallButton("Delete")) {
                 ProximityMonitor_OnMacroDeleted(i);
                 g_Macros.erase(g_Macros.begin() + i);
-                // Reset edit index if it now points out of range
-                if (s_EditIndex >= (int)g_Macros.size()) {
+                if (s_EditIndex == i)
                     s_EditIndex = -1;
-                }
+                else if (s_EditIndex > i)
+                    --s_EditIndex;
+                else if (s_EditIndex >= (int)g_Macros.size())
+                    s_EditIndex = -1;
                 --i;
             }
         }
