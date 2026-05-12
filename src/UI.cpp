@@ -17,6 +17,34 @@ static int   s_EditorIndex   = -1;
 static Macro s_EditorMacro   = {};
 static char  s_EditorNameBuf[128] = {};
 
+static const ImU32 kClickColours[7] = {
+    IM_COL32(231,  76,  60, 220),
+    IM_COL32( 39, 174,  96, 220),
+    IM_COL32( 41, 128, 185, 220),
+    IM_COL32(243, 156,  18, 220),
+    IM_COL32(155,  89, 182, 220),
+    IM_COL32( 26, 188, 156, 220),
+    IM_COL32(236, 240, 241, 220),
+};
+static constexpr int kNumClickColours = 7;
+
+static void DrawDashedLine(ImDrawList* dl, ImVec2 p1, ImVec2 p2, ImU32 col,
+                           float dashLen, float gapLen, float offset)
+{
+    float dx = p2.x - p1.x, dy = p2.y - p1.y;
+    float totalLen = sqrtf(dx*dx + dy*dy);
+    if (totalLen < 1.0f) return;
+    float nx = dx / totalLen, ny = dy / totalLen;
+    float period = dashLen + gapLen;
+    for (float d = -fmodf(offset, period); d < totalLen; d += period) {
+        float a = std::max(d, 0.0f);
+        float b = std::min(d + dashLen, totalLen);
+        if (b > a)
+            dl->AddLine(ImVec2(p1.x + nx*a, p1.y + ny*a),
+                        ImVec2(p1.x + nx*b, p1.y + ny*b), col, 1.5f);
+    }
+}
+
 void UI_RenderSettings()
 {
     ImGui::TextColored(ImVec4(0.8f, 0.7f, 0.2f, 1.0f), "SkipAlready — NPC Macro Manager");
@@ -288,8 +316,75 @@ static void UI_RenderMacroEditor()
     ImGui::End();
 }
 
+static void UI_RenderClickOverlay()
+{
+    if (!s_EditorOpen || s_EditorIndex < 0 || s_EditorIndex >= (int)g_Macros.size())
+        return;
+    int n = (int)s_EditorMacro.clicks.size();
+    if (n == 0) return;
+
+    ImGuiIO& io = ImGui::GetIO();
+    float dw = io.DisplaySize.x, dh = io.DisplaySize.y;
+
+    // Compute screen positions for all clicks
+    std::vector<ImVec2> pts(n);
+    for (int ci = 0; ci < n; ++ci)
+        pts[ci] = { s_EditorMacro.clicks[ci].relX * dw,
+                    s_EditorMacro.clicks[ci].relY * dh };
+
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    float offset = fmodf((float)ImGui::GetTime() * 40.0f, 16.0f); // period = 10+6
+
+    // 1. Marching ants lines between consecutive circles
+    for (int ci = 0; ci < n - 1; ++ci)
+        DrawDashedLine(dl, pts[ci], pts[ci + 1], IM_COL32(255, 255, 255, 140),
+                       10.0f, 6.0f, offset);
+
+    // 2. Invisible fullscreen drag window — must be created BEFORE editor window
+    //    so the editor panel renders on top and keeps its own mouse focus.
+    ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+    ImGui::SetNextWindowSize(io.DisplaySize);
+    ImGui::SetNextWindowBgAlpha(0.0f);
+    ImGui::Begin("##ClickDragOverlay", nullptr,
+        ImGuiWindowFlags_NoDecoration        | ImGuiWindowFlags_NoNav           |
+        ImGuiWindowFlags_NoMove              | ImGuiWindowFlags_NoSavedSettings |
+        ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoFocusOnAppearing);
+
+    for (int ci = 0; ci < n; ++ci) {
+        ImGui::SetCursorScreenPos(ImVec2(pts[ci].x - 18.0f, pts[ci].y - 18.0f));
+        ImGui::PushID(ci);
+        ImGui::InvisibleButton("##drag", ImVec2(36.0f, 36.0f));
+        if (ImGui::IsItemActive()) {
+            auto& c = s_EditorMacro.clicks[ci];
+            c.relX = std::clamp(c.relX + io.MouseDelta.x / dw, 0.0f, 1.0f);
+            c.relY = std::clamp(c.relY + io.MouseDelta.y / dh, 0.0f, 1.0f);
+            pts[ci] = { c.relX * dw, c.relY * dh };
+        }
+        if (ImGui::IsItemHovered())
+            ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
+        ImGui::PopID();
+    }
+    ImGui::End();
+
+    // 3. Circles and numbers on foreground DrawList (always renders on top)
+    constexpr float kR = 18.0f;
+    for (int ci = 0; ci < n; ++ci) {
+        ImU32 col  = kClickColours[ci % kNumClickColours];
+        ImU32 fill = (col & 0x00FFFFFFu) | (80u << 24);
+        dl->AddCircleFilled(pts[ci], kR, fill, 32);
+        dl->AddCircle(pts[ci], kR, col, 32, 2.0f);
+        dl->AddCircle(pts[ci], kR + 1.5f, IM_COL32(255, 255, 255, 100), 32, 1.0f);
+        char buf[4];
+        snprintf(buf, sizeof(buf), "%d", ci + 1);
+        ImVec2 tsz = ImGui::CalcTextSize(buf);
+        dl->AddText(ImVec2(pts[ci].x - tsz.x * 0.5f, pts[ci].y - tsz.y * 0.5f),
+                    IM_COL32(255, 255, 255, 255), buf);
+    }
+}
+
 void UI_RenderOverlay()
 {
+    UI_RenderClickOverlay();
     UI_RenderMacroEditor();
 
     // ---- Compass widget (shown when navigating OR when unlocked for repositioning) ----
