@@ -1,8 +1,10 @@
 #include "Recorder.h"
 #include "Shared.h"
+#include <atomic>
 #include <chrono>
+#include <windowsx.h>
 
-static bool   s_Active = false;
+static std::atomic<bool> s_Active{false};
 static Macro  s_Current;
 static std::chrono::steady_clock::time_point s_LastClickTime;
 
@@ -23,7 +25,7 @@ void Recorder_Stop()
 {
     s_Active = false;
     if (!s_Current.clicks.empty()) {
-        g_Macros.push_back(s_Current);
+        g_Macros.push_back(std::move(s_Current));
     }
     s_Current = {};
 }
@@ -45,12 +47,13 @@ UINT Recorder_WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
     int winH = rect.bottom - rect.top;
     if (winW <= 0 || winH <= 0) return uMsg;
 
-    int x = LOWORD(lParam);
-    int y = HIWORD(lParam);
+    int x = GET_X_LPARAM(lParam);
+    int y = GET_Y_LPARAM(lParam);
 
     auto now     = std::chrono::steady_clock::now();
-    int  delayMs = (int)std::chrono::duration_cast<std::chrono::milliseconds>(
-        now - s_LastClickTime).count();
+    int  delayMs = s_Current.clicks.empty() ? 0
+        : (int)std::chrono::duration_cast<std::chrono::milliseconds>(
+              now - s_LastClickTime).count();
     s_LastClickTime = now;
 
     ClickEvent e;
