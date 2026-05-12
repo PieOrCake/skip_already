@@ -37,14 +37,27 @@ static std::filesystem::path ConfigFilePath()
     return std::filesystem::path(APIDefs->Paths_GetAddonDirectory("SkipAlready")) / "config.json";
 }
 
-// Map a mouse-button WM_ message to the corresponding VK code (0 if not a mouse button).
-static uint16_t MouseMsgToVK(UINT uMsg, WPARAM wParam)
+// Map a DOWN mouse-button message to VK (used for key capture only).
+static uint16_t MouseDownToVK(UINT uMsg, WPARAM wParam)
 {
     switch (uMsg) {
         case WM_LBUTTONDOWN: return VK_LBUTTON;
         case WM_RBUTTONDOWN: return VK_RBUTTON;
         case WM_MBUTTONDOWN: return VK_MBUTTON;
         case WM_XBUTTONDOWN:
+            return (GET_XBUTTON_WPARAM(wParam) == XBUTTON1) ? VK_XBUTTON1 : VK_XBUTTON2;
+        default: return 0;
+    }
+}
+
+// Map an UP mouse-button message to VK (used for macro triggering).
+static uint16_t MouseUpToVK(UINT uMsg, WPARAM wParam)
+{
+    switch (uMsg) {
+        case WM_LBUTTONUP: return VK_LBUTTON;
+        case WM_RBUTTONUP: return VK_RBUTTON;
+        case WM_MBUTTONUP: return VK_MBUTTON;
+        case WM_XBUTTONUP:
             return (GET_XBUTTON_WPARAM(wParam) == XBUTTON1) ? VK_XBUTTON1 : VK_XBUTTON2;
         default: return 0;
     }
@@ -70,22 +83,29 @@ static UINT Playback_WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 
 static UINT Interact_WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
-    bool     isKey     = (uMsg == WM_KEYDOWN || uMsg == WM_SYSKEYDOWN);
-    uint16_t mouseVK   = MouseMsgToVK(uMsg, wParam);
-    bool     isMouse   = (mouseVK != 0);
-
-    if (!isKey && !isMouse) return uMsg;
-
+    // Key capture: respond to DOWN so the user sees immediate feedback.
     if (g_CapturingInteractKey) {
-        g_Config.interactKey   = isKey ? (uint16_t)wParam : mouseVK;
-        g_CapturingInteractKey = false;
-        SA_SaveConfig();
-        return 0; // consume — don't let the game see this press
+        bool     isKeyDown   = (uMsg == WM_KEYDOWN || uMsg == WM_SYSKEYDOWN);
+        uint16_t mouseDownVK = MouseDownToVK(uMsg, wParam);
+        if (isKeyDown || mouseDownVK) {
+            if (isKeyDown && (lParam & (1 << 30))) return uMsg; // skip auto-repeat during capture
+            g_Config.interactKey   = isKeyDown ? (uint16_t)wParam : mouseDownVK;
+            g_CapturingInteractKey = false;
+            SA_SaveConfig();
+            return 0;
+        }
+        return uMsg;
     }
 
-    uint16_t pressedVK = isKey ? (uint16_t)wParam : mouseVK;
+    // Macro trigger: fire on key/button UP so GW2 has already started opening the dialog
+    // before our initial delay timer begins. Key-up also never auto-repeats.
+    bool     isKeyUp   = (uMsg == WM_KEYUP || uMsg == WM_SYSKEYUP);
+    uint16_t mouseUpVK = MouseUpToVK(uMsg, wParam);
+    bool     isMouse   = (mouseUpVK != 0);
 
-    if (isKey && (lParam & (1 << 30))) return uMsg; // ignore keyboard auto-repeat
+    if (!isKeyUp && !isMouse) return uMsg;
+
+    uint16_t pressedVK = isKeyUp ? (uint16_t)wParam : mouseUpVK;
 
     if (pressedVK == g_Config.interactKey) {
         int idx = ProximityMonitor_TriggeredIndex();
