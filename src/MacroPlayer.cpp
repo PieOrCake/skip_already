@@ -37,6 +37,10 @@ static void PlayThread(Macro macro, int initialDelayMs)
             int py = (int)(click.relY * winH);
             LPARAM lp = MAKELPARAM(px, py);
 
+            POINT screenPt = { px, py };
+            ClientToScreen(g_GameHwnd, &screenPt);
+            SetCursorPos(screenPt.x, screenPt.y);
+
             APIDefs->WndProc_SendToGameOnly(g_GameHwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp);
             std::this_thread::sleep_for(std::chrono::milliseconds(50));
             APIDefs->WndProc_SendToGameOnly(g_GameHwnd, WM_LBUTTONUP,   0,          lp);
