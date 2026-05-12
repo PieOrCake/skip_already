@@ -187,6 +187,106 @@ void UI_RenderSettings()
 
 void UI_RenderOverlay()
 {
+    // ---- Compass widget ----
+    if (Navigator_IsActive()) {
+        constexpr float kSize   = 150.0f;
+        constexpr float kRadius = 58.0f;
+
+        ImGuiIO& io = ImGui::GetIO();
+        float cx = g_Config.compassWinX;
+        float cy = g_Config.compassWinY;
+
+        // Clamp to screen
+        cx = std::max(0.0f, std::min(cx, io.DisplaySize.x - kSize));
+        cy = std::max(0.0f, std::min(cy, io.DisplaySize.y - (kSize + 28.0f)));
+
+        if (g_Config.compassWinLocked)
+            ImGui::SetNextWindowPos(ImVec2(cx, cy), ImGuiCond_Always);
+        else
+            ImGui::SetNextWindowPos(ImVec2(cx, cy), ImGuiCond_Appearing);
+
+        ImGui::SetNextWindowSize(ImVec2(kSize, kSize + 28.0f), ImGuiCond_Always);
+        ImGui::SetNextWindowBgAlpha(0.80f);
+
+        ImGuiWindowFlags compassFlags = ImGuiWindowFlags_NoDecoration |
+                                        ImGuiWindowFlags_NoSavedSettings;
+        if (g_Config.compassWinLocked) compassFlags |= ImGuiWindowFlags_NoMove;
+
+        if (ImGui::Begin("##SkipCompass", nullptr, compassFlags)) {
+            // Save position when dragged
+            if (!g_Config.compassWinLocked) {
+                ImVec2 wp = ImGui::GetWindowPos();
+                if (fabsf(wp.x - cx) > 0.5f || fabsf(wp.y - cy) > 0.5f) {
+                    g_Config.compassWinX = wp.x;
+                    g_Config.compassWinY = wp.y;
+                    SA_SaveConfig();
+                }
+            }
+
+            ImVec2 winPos = ImGui::GetWindowPos();
+            ImVec2 centre = ImVec2(winPos.x + kSize * 0.5f, winPos.y + kSize * 0.5f);
+            ImDrawList* dl = ImGui::GetWindowDrawList();
+
+            if (!Navigator_OnCorrectMap()) {
+                dl->AddCircle(centre, kRadius, IM_COL32(120, 120, 120, 160), 64, 1.5f);
+                ImGui::SetCursorPosY(kSize * 0.5f - 8.0f);
+                ImGui::SetCursorPosX((kSize - ImGui::CalcTextSize("Wrong map").x) * 0.5f);
+                ImGui::TextDisabled("Wrong map");
+            } else if (!g_MumbleLink) {
+                dl->AddCircle(centre, kRadius, IM_COL32(120, 120, 120, 160), 64, 1.5f);
+            } else {
+                int    tIdx  = Navigator_TargetIndex();
+                const Vector3& tPos   = g_Macros[tIdx].position;
+                const Vector3& pPos   = g_MumbleLink->AvatarPosition;
+                const Vector3& camFwd = g_MumbleLink->CameraFront;
+
+                float toX = tPos.X - pPos.X;
+                float toZ = tPos.Z - pPos.Z;
+                float len = sqrtf(toX*toX + toZ*toZ);
+                if (len > 0.001f) { toX /= len; toZ /= len; }
+
+                float camX = camFwd.X;
+                float camZ = camFwd.Z;
+                float camLen = sqrtf(camX*camX + camZ*camZ);
+                if (camLen > 0.001f) { camX /= camLen; camZ /= camLen; }
+
+                float dot   =  camX*toX + camZ*toZ;
+                float cross =  camX*toZ - camZ*toX;
+                float angle = atan2f(cross, dot);
+
+                float ar   = kRadius * 0.82f;
+                float tipX = centre.x + sinf(angle) * ar;
+                float tipY = centre.y - cosf(angle) * ar;
+                float tailX = centre.x - sinf(angle) * ar * 0.45f;
+                float tailY = centre.y + cosf(angle) * ar * 0.45f;
+                float perpX = cosf(angle) * 7.0f;
+                float perpY = sinf(angle) * 7.0f;
+
+                dl->AddCircle(centre, kRadius, IM_COL32(200, 200, 200, 200), 64, 1.5f);
+                // North dot (straight ahead = camera forward)
+                dl->AddCircleFilled(ImVec2(centre.x, centre.y - kRadius + 6.0f), 3.0f,
+                                    IM_COL32(180, 180, 180, 200));
+
+                dl->AddLine(ImVec2(tailX, tailY), ImVec2(tipX, tipY),
+                            IM_COL32(255, 200, 50, 255), 2.5f);
+                dl->AddTriangleFilled(
+                    ImVec2(tipX, tipY),
+                    ImVec2(tipX - sinf(angle)*13.0f - perpX, tipY + cosf(angle)*13.0f - perpY),
+                    ImVec2(tipX - sinf(angle)*13.0f + perpX, tipY + cosf(angle)*13.0f + perpY),
+                    IM_COL32(255, 200, 50, 255));
+            }
+
+            // Cancel button below compass circle
+            ImGui::SetCursorPosY(kSize + 4.0f);
+            float btnW = 80.0f;
+            ImGui::SetCursorPosX((kSize - btnW) * 0.5f);
+            if (ImGui::Button("Cancel##nav", ImVec2(btnW, 0)))
+                Navigator_Stop();
+        }
+        ImGui::End();
+    }
+    // ---- End compass widget ----
+
     ProximityMonitor_Tick();
 
     ImGuiIO& io = ImGui::GetIO();
