@@ -2,21 +2,26 @@
 #include "Macro.h"
 #include "Shared.h"
 #include <vector>
-#include <cmath>
 
 static bool              s_Running      = false;
 static int               s_Triggered    = -1;
 static std::vector<bool> s_Dismissed;   // parallel to g_Macros
 static std::vector<bool> s_WasInRange;  // tracks previous-frame state for reset
 
-static float Distance(const Vector3& a, const Vector3& b)
+static float DistanceSq(const Vector3& a, const Vector3& b)
 {
     float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
-    return std::sqrt(dx*dx + dy*dy + dz*dz);
+    return dx*dx + dy*dy + dz*dz;
 }
 
 void ProximityMonitor_Start() { s_Running = true; }
-void ProximityMonitor_Stop()  { s_Running = false; s_Triggered = -1; }
+void ProximityMonitor_Stop()
+{
+    s_Running   = false;
+    s_Triggered = -1;
+    s_Dismissed.clear();
+    s_WasInRange.clear();
+}
 
 int  ProximityMonitor_TriggeredIndex() { return s_Triggered; }
 
@@ -24,6 +29,18 @@ void ProximityMonitor_Dismiss(int idx)
 {
     if (idx >= 0 && idx < (int)s_Dismissed.size())
         s_Dismissed[idx] = true;
+}
+
+void ProximityMonitor_OnMacroDeleted(int idx)
+{
+    if (idx >= 0 && idx < (int)s_Dismissed.size())
+        s_Dismissed.erase(s_Dismissed.begin() + idx);
+    if (idx >= 0 && idx < (int)s_WasInRange.size())
+        s_WasInRange.erase(s_WasInRange.begin() + idx);
+    if (s_Triggered == idx)
+        s_Triggered = -1;
+    else if (s_Triggered > idx)
+        --s_Triggered;
 }
 
 void ProximityMonitor_Tick()
@@ -40,8 +57,8 @@ void ProximityMonitor_Tick()
         auto& m = g_Macros[i];
         if (!m.enabled) continue;
 
-        float dist = Distance(pos, m.position);
-        bool  inRange = dist <= m.proximityRadius;
+        float distSq  = DistanceSq(pos, m.position);
+        bool  inRange = distSq <= m.proximityRadius * m.proximityRadius;
 
         if (!inRange && s_WasInRange[i]) {
             // Player left range — reset dismiss so it can trigger next time

@@ -1,5 +1,4 @@
 #pragma once
-#include <string>
 
 // Called from AddonLoad / AddonUnload
 void ProximityMonitor_Start();
@@ -13,3 +12,6 @@ int  ProximityMonitor_TriggeredIndex();
 
 // Call when the player dismisses the prompt — suppresses re-trigger until out of range
 void ProximityMonitor_Dismiss(int macroIndex);
+
+// Call immediately after erasing g_Macros[idx] — keeps state vectors in sync
+void ProximityMonitor_OnMacroDeleted(int idx);
