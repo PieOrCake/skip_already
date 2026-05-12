@@ -26,7 +26,8 @@ static void PlayThread(Macro macro, int initialDelayMs)
     int winW = rect.right  - rect.left;
     int winH = rect.bottom - rect.top;
 
-    for (int rep = 0; rep < macro.repeatCount && !s_StopRequest; ++rep) {
+    bool aborted = false;
+    for (int rep = 0; rep < macro.repeatCount && !s_StopRequest && !aborted; ++rep) {
         s_CurrentRepeat = rep + 1;
         for (auto& click : macro.clicks) {
             if (s_StopRequest) break;
@@ -38,7 +39,7 @@ static void PlayThread(Macro macro, int initialDelayMs)
             LPARAM lp = MAKELPARAM(px, py);
 
             POINT screenPt = { px, py };
-            if (!ClientToScreen(g_GameHwnd, &screenPt)) break;
+            if (!ClientToScreen(g_GameHwnd, &screenPt)) { aborted = true; break; }
             SetCursorPos(screenPt.x, screenPt.y);
 
             APIDefs->WndProc_SendToGameOnly(g_GameHwnd, WM_LBUTTONDOWN, MK_LBUTTON, lp);
