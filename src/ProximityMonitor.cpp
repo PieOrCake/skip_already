@@ -1,6 +1,7 @@
 #include "ProximityMonitor.h"
 #include "Macro.h"
 #include "Shared.h"
+#include "Navigator.h"
 #include <vector>
 
 static bool              s_Running      = false;
@@ -70,6 +71,9 @@ void ProximityMonitor_Tick()
 
         if (inRange && !s_Dismissed[i] && s_Triggered == -1) {
             s_Triggered = i;
+            // Arriving at the navigated NPC cancels the compass
+            if (Navigator_TargetIndex() == i)
+                Navigator_Stop();
         }
 
         s_WasInRange[i] = inRange;
