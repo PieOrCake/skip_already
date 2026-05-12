@@ -387,7 +387,7 @@ static void UI_RenderClickOverlay()
     }
 
     // 1. Marching ants lines between consecutive circles (after drag processing)
-    float offset = fmodf((float)ImGui::GetTime() * 40.0f, 16.0f); // period = 10+6
+    float offset = 16.0f - fmodf((float)ImGui::GetTime() * 40.0f, 16.0f); // period = 10+6
     for (int ci = 0; ci < n - 1; ++ci)
         DrawDashedLine(dl, pts[ci], pts[ci + 1], IM_COL32(255, 255, 255, 140),
                        10.0f, 6.0f, offset);
