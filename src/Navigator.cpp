@@ -1,8 +1,9 @@
 #include "Navigator.h"
 #include "Macro.h"
 #include "Shared.h"
+#include <atomic>
 
-static int s_TargetIndex = -1;
+static std::atomic<int> s_TargetIndex{-1};
 
 void Navigator_Start(int idx)
 {
