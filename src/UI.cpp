@@ -218,7 +218,7 @@ static void UI_RenderMacroEditor()
     ImGui::Text("%d clicks:", (int)s_EditorMacro.clicks.size());
 
     // Click table
-    float tableH = ImGui::GetContentRegionAvail().y - 36.0f; // leave room for buttons
+    float tableH = std::max(60.0f, ImGui::GetContentRegionAvail().y - 36.0f);
     if (ImGui::BeginTable("##clicktbl", 5,
             ImGuiTableFlags_Borders | ImGuiTableFlags_ScrollY |
             ImGuiTableFlags_RowBg   | ImGuiTableFlags_SizingFixedFit,
@@ -243,14 +243,14 @@ static void UI_RenderMacroEditor()
             ImGui::TableSetColumnIndex(1);
             float xPct = c.relX * 100.0f;
             ImGui::SetNextItemWidth(-1.0f);
-            if (ImGui::InputFloat("##cx", &xPct, 0.0f, 0.0f, "%.1f"))
-                c.relX = std::clamp(xPct, 0.0f, 100.0f) / 100.0f;
+            ImGui::InputFloat("##cx", &xPct, 0.0f, 0.0f, "%.1f");
+            c.relX = std::clamp(xPct, 0.0f, 100.0f) / 100.0f;
 
             ImGui::TableSetColumnIndex(2);
             float yPct = c.relY * 100.0f;
             ImGui::SetNextItemWidth(-1.0f);
-            if (ImGui::InputFloat("##cy", &yPct, 0.0f, 0.0f, "%.1f"))
-                c.relY = std::clamp(yPct, 0.0f, 100.0f) / 100.0f;
+            ImGui::InputFloat("##cy", &yPct, 0.0f, 0.0f, "%.1f");
+            c.relY = std::clamp(yPct, 0.0f, 100.0f) / 100.0f;
 
             ImGui::TableSetColumnIndex(3);
             ImGui::SetNextItemWidth(-1.0f);
@@ -277,7 +277,8 @@ static void UI_RenderMacroEditor()
         s_EditorMacro.name = s_EditorNameBuf;
         g_Macros[s_EditorIndex] = s_EditorMacro;
         SA_SaveMacros();
-        s_EditorOpen = false;
+        s_EditorOpen  = false;
+        s_EditorIndex = -1;
     }
     ImGui::SameLine();
     if (ImGui::Button("Cancel")) {
