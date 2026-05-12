@@ -2,9 +2,11 @@
 #include "Shared.h"
 #include <atomic>
 #include <chrono>
+#include <mutex>
 #include <windowsx.h>
 
 static std::atomic<bool> s_Active{false};
+static std::mutex        s_Mutex;
 static Macro  s_Current;
 static std::chrono::steady_clock::time_point s_LastClickTime;
 
@@ -12,6 +14,7 @@ bool Recorder_IsActive() { return s_Active; }
 
 void Recorder_Start(const std::string& name)
 {
+    std::lock_guard<std::mutex> lock(s_Mutex);
     s_Current        = {};
     s_Current.name   = name;
     if (g_MumbleLink) {
@@ -24,6 +27,7 @@ void Recorder_Start(const std::string& name)
 void Recorder_Stop()
 {
     s_Active = false;
+    std::lock_guard<std::mutex> lock(s_Mutex);
     if (!s_Current.clicks.empty()) {
         g_Macros.push_back(std::move(s_Current));
     }
@@ -33,6 +37,7 @@ void Recorder_Stop()
 void Recorder_Cancel()
 {
     s_Active  = false;
+    std::lock_guard<std::mutex> lock(s_Mutex);
     s_Current = {};
 }
 
@@ -51,16 +56,19 @@ UINT Recorder_WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
     int y = GET_Y_LPARAM(lParam);
 
     auto now     = std::chrono::steady_clock::now();
-    int  delayMs = s_Current.clicks.empty() ? 0
-        : (int)std::chrono::duration_cast<std::chrono::milliseconds>(
-              now - s_LastClickTime).count();
-    s_LastClickTime = now;
 
     ClickEvent e;
     e.relX    = (float)x / (float)winW;
     e.relY    = (float)y / (float)winH;
-    e.delayMs = delayMs;
-    s_Current.clicks.push_back(e);
+
+    {
+        std::lock_guard<std::mutex> lock(s_Mutex);
+        e.delayMs = s_Current.clicks.empty() ? 0
+            : (int)std::chrono::duration_cast<std::chrono::milliseconds>(
+                  now - s_LastClickTime).count();
+        s_LastClickTime = now;
+        s_Current.clicks.push_back(e);
+    }
 
     return uMsg; // pass through — don't consume
 }
