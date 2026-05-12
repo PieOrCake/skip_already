@@ -1,11 +1,15 @@
 #pragma once
 #include "Macro.h"
 
-/// Play back the given macro.
+// Begin playing a macro (non-blocking — spawns a thread)
 void MacroPlayer_Play(const Macro& macro);
 
-/// Stop any currently-playing macro.
+// Request early stop; safe to call from any thread
 void MacroPlayer_Stop();
 
-/// Returns true if a macro is currently playing.
+// True while playback thread is running
 bool MacroPlayer_IsPlaying();
+
+// Current repeat iteration (1-based) and total — for UI display
+int  MacroPlayer_CurrentRepeat();
+int  MacroPlayer_TotalRepeats();
