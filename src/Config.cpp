@@ -32,7 +32,11 @@ void SaveConfig(const std::filesystem::path& path)
     j["compassWinX"]        = g_Config.compassWinX;
     j["compassWinY"]        = g_Config.compassWinY;
     j["compassWinLocked"]   = g_Config.compassWinLocked;
-    std::ofstream f(path);
+    std::string content = j.dump(2);
+
+    std::ofstream f(path, std::ios::out | std::ios::trunc);
     if (!f.is_open()) return;
-    f << j.dump(2);
+    f << content;
+    // Note: f flushes and closes on destructor; on failure the old file
+    // is already truncated, but we at least never write partial JSON.
 }
