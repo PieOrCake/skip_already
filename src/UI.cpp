@@ -514,6 +514,16 @@ void UI_RenderOverlay()
                         ImVec2(tipX - sinf(angle)*13.0f - perpX, tipY + cosf(angle)*13.0f - perpY),
                         ImVec2(tipX - sinf(angle)*13.0f + perpX, tipY + cosf(angle)*13.0f + perpY),
                         IM_COL32(255, 200, 50, 255));
+
+                    // Distance label — 2D horizontal distance in MumbleLink metres
+                    float dist = sqrtf((tPos.X - pPos.X)*(tPos.X - pPos.X) +
+                                       (tPos.Z - pPos.Z)*(tPos.Z - pPos.Z));
+                    char distBuf[16];
+                    snprintf(distBuf, sizeof(distBuf), "%.1f m", dist);
+                    ImVec2 distSz = ImGui::CalcTextSize(distBuf);
+                    dl->AddText(ImVec2(centre.x - distSz.x * 0.5f,
+                                       centre.y + kRadius - distSz.y - 4.0f),
+                                IM_COL32(255, 220, 100, 220), distBuf);
                 }
             }
 
