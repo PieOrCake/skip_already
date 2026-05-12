@@ -16,22 +16,26 @@ void LoadMacros(const std::filesystem::path& path)
     try { f >> j; } catch (...) { return; }
 
     for (auto& item : j) {
-        Macro m;
-        m.name            = item.value("name", "");
-        m.position.X      = item["position"].value("x", 0.0f);
-        m.position.Y      = item["position"].value("y", 0.0f);
-        m.position.Z      = item["position"].value("z", 0.0f);
-        m.proximityRadius = item.value("radius", 200.0f);
-        m.repeatCount     = item.value("repeat", 1);
-        m.enabled         = item.value("enabled", true);
-        for (auto& c : item["clicks"]) {
-            ClickEvent e;
-            e.relX    = c.value("rx", 0.0f);
-            e.relY    = c.value("ry", 0.0f);
-            e.delayMs = c.value("ms", 100);
-            m.clicks.push_back(e);
+        try {
+            Macro m;
+            m.name            = item.value("name", "");
+            m.position.X      = item["position"].value("x", 0.0f);
+            m.position.Y      = item["position"].value("y", 0.0f);
+            m.position.Z      = item["position"].value("z", 0.0f);
+            m.proximityRadius = item.value("radius", 200.0f);
+            m.repeatCount     = item.value("repeat", 1);
+            m.enabled         = item.value("enabled", true);
+            for (auto& c : item["clicks"]) {
+                ClickEvent e;
+                e.relX    = c.value("rx", 0.0f);
+                e.relY    = c.value("ry", 0.0f);
+                e.delayMs = c.value("ms", 100);
+                m.clicks.push_back(e);
+            }
+            g_Macros.push_back(std::move(m));
+        } catch (...) {
+            // skip malformed entry
         }
-        g_Macros.push_back(std::move(m));
     }
 }
 
@@ -53,5 +57,6 @@ void SaveMacros(const std::filesystem::path& path)
         j.push_back(item);
     }
     std::ofstream f(path);
+    if (!f.is_open()) return;
     f << j.dump(2);
 }
