@@ -108,9 +108,9 @@ void UI_RenderSettings()
             ProximityMonitor_OnMacroDeleted(i);
             g_Macros.erase(g_Macros.begin() + i);
             SA_SaveMacros();
-            if (s_EditorIndex == i)                         { s_EditorOpen = false; s_EditorIndex = -1; }
+            if (s_EditorIndex == i)                         { s_EditorOpen = false; s_EditorIndex = -1; s_DragIdx = -1; }
             else if (s_EditorIndex > i)                     --s_EditorIndex;
-            else if (s_EditorIndex >= (int)g_Macros.size()) { s_EditorOpen = false; s_EditorIndex = -1; }
+            else if (s_EditorIndex >= (int)g_Macros.size()) { s_EditorOpen = false; s_EditorIndex = -1; s_DragIdx = -1; }
             deleted = true;
         }
 
@@ -267,7 +267,20 @@ static void UI_RenderMacroEditor()
             ImGui::PushID(ci);
 
             ImGui::TableSetColumnIndex(0);
-            ImGui::Text("%d", ci + 1);
+            {
+                ImDrawList* wdl = ImGui::GetWindowDrawList();
+                ImVec2 cp  = ImGui::GetCursorScreenPos();
+                ImU32 ccol = kClickColours[ci % kNumClickColours];
+                ImU32 cfill = (ccol & 0x00FFFFFFu) | (120u << 24);
+                wdl->AddCircleFilled(ImVec2(cp.x + 8.0f, cp.y + 8.0f), 8.0f, cfill, 16);
+                wdl->AddCircle(ImVec2(cp.x + 8.0f, cp.y + 8.0f), 8.0f, ccol, 16, 1.5f);
+                char nbuf[4];
+                snprintf(nbuf, sizeof(nbuf), "%d", ci + 1);
+                ImVec2 tsz = ImGui::CalcTextSize(nbuf);
+                wdl->AddText(ImVec2(cp.x + 8.0f - tsz.x * 0.5f, cp.y + 8.0f - tsz.y * 0.5f),
+                             IM_COL32(255, 255, 255, 255), nbuf);
+                ImGui::Dummy(ImVec2(16.0f, 16.0f));
+            }
 
             ImGui::TableSetColumnIndex(1);
             float xPct = c.relX * 100.0f;
@@ -308,10 +321,12 @@ static void UI_RenderMacroEditor()
         SA_SaveMacros();
         s_EditorOpen  = false;
         s_EditorIndex = -1;
+        s_DragIdx = -1;
     }
     ImGui::SameLine();
     if (ImGui::Button("Cancel")) {
         s_EditorOpen = false;
+        s_DragIdx = -1;
     }
 
     ImGui::End();
