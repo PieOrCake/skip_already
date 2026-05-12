@@ -1,7 +1,15 @@
 #pragma once
+#include <string>
 
-/// Start background thread that monitors NPC proximity.
+// Called from AddonLoad / AddonUnload
 void ProximityMonitor_Start();
-
-/// Stop the background proximity monitor thread.
 void ProximityMonitor_Stop();
+
+// Called each render frame from UI_RenderOverlay
+void ProximityMonitor_Tick();
+
+// Index of the macro currently triggered (-1 if none)
+int  ProximityMonitor_TriggeredIndex();
+
+// Call when the player dismisses the prompt — suppresses re-trigger until out of range
+void ProximityMonitor_Dismiss(int macroIndex);
