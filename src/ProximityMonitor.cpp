@@ -29,6 +29,8 @@ void ProximityMonitor_Dismiss(int idx)
 {
     if (idx >= 0 && idx < (int)s_Dismissed.size())
         s_Dismissed[idx] = true;
+    if (s_Triggered == idx)
+        s_Triggered = -1;
 }
 
 void ProximityMonitor_OnMacroDeleted(int idx)
