@@ -20,6 +20,119 @@ static int   s_EditorIndex   = -1;
 static Macro s_EditorMacro   = {};
 static char  s_EditorNameBuf[128] = {};
 
+// --- GW2-Themed UI Style ---
+
+static ImGuiStyle             g_GW2Style;
+static std::vector<ImGuiStyle> g_StyleStack;
+
+static void PushGW2Theme() {
+    g_StyleStack.push_back(ImGui::GetStyle());
+    ImGui::GetStyle() = g_GW2Style;
+}
+
+static void PopGW2Theme() {
+    if (!g_StyleStack.empty()) {
+        ImGui::GetStyle() = g_StyleStack.back();
+        g_StyleStack.pop_back();
+    }
+}
+
+struct ThemeGuard {
+    ThemeGuard()  { PushGW2Theme(); }
+    ~ThemeGuard() { PopGW2Theme(); }
+};
+
+void UI_BuildTheme() {
+    g_GW2Style = ImGui::GetStyle();
+    ImGuiStyle& s = g_GW2Style;
+
+    s.WindowRounding    = 6.0f;
+    s.ChildRounding     = 4.0f;
+    s.FrameRounding     = 4.0f;
+    s.PopupRounding     = 4.0f;
+    s.ScrollbarRounding = 6.0f;
+    s.GrabRounding      = 3.0f;
+    s.TabRounding       = 4.0f;
+
+    s.WindowPadding     = ImVec2(10, 10);
+    s.FramePadding      = ImVec2(6, 4);
+    s.ItemSpacing       = ImVec2(8, 5);
+    s.ItemInnerSpacing  = ImVec2(6, 4);
+    s.ScrollbarSize     = 12.0f;
+    s.GrabMinSize       = 8.0f;
+    s.WindowBorderSize  = 1.0f;
+    s.ChildBorderSize   = 1.0f;
+    s.PopupBorderSize   = 1.0f;
+    s.FrameBorderSize   = 0.0f;
+    s.TabBorderSize     = 0.0f;
+
+    ImVec4* c = s.Colors;
+
+    c[ImGuiCol_WindowBg]             = ImVec4(0.08f, 0.08f, 0.10f, 0.96f);
+    c[ImGuiCol_ChildBg]              = ImVec4(0.07f, 0.07f, 0.09f, 0.80f);
+    c[ImGuiCol_PopupBg]              = ImVec4(0.10f, 0.10f, 0.12f, 0.96f);
+
+    c[ImGuiCol_Border]               = ImVec4(0.28f, 0.25f, 0.18f, 0.50f);
+    c[ImGuiCol_BorderShadow]         = ImVec4(0.00f, 0.00f, 0.00f, 0.00f);
+
+    c[ImGuiCol_FrameBg]              = ImVec4(0.14f, 0.13f, 0.11f, 0.80f);
+    c[ImGuiCol_FrameBgHovered]       = ImVec4(0.22f, 0.20f, 0.14f, 0.80f);
+    c[ImGuiCol_FrameBgActive]        = ImVec4(0.28f, 0.25f, 0.16f, 0.90f);
+
+    c[ImGuiCol_TitleBg]              = ImVec4(0.10f, 0.09f, 0.07f, 1.00f);
+    c[ImGuiCol_TitleBgActive]        = ImVec4(0.16f, 0.14f, 0.08f, 1.00f);
+    c[ImGuiCol_TitleBgCollapsed]     = ImVec4(0.08f, 0.07f, 0.05f, 0.75f);
+
+    c[ImGuiCol_MenuBarBg]            = ImVec4(0.12f, 0.11f, 0.09f, 1.00f);
+
+    c[ImGuiCol_ScrollbarBg]          = ImVec4(0.06f, 0.06f, 0.07f, 0.60f);
+    c[ImGuiCol_ScrollbarGrab]        = ImVec4(0.30f, 0.27f, 0.18f, 0.80f);
+    c[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.40f, 0.36f, 0.22f, 0.90f);
+    c[ImGuiCol_ScrollbarGrabActive]  = ImVec4(0.50f, 0.44f, 0.26f, 1.00f);
+
+    c[ImGuiCol_CheckMark]            = ImVec4(0.90f, 0.75f, 0.25f, 1.00f);
+    c[ImGuiCol_SliderGrab]           = ImVec4(0.70f, 0.58f, 0.20f, 1.00f);
+    c[ImGuiCol_SliderGrabActive]     = ImVec4(0.85f, 0.70f, 0.25f, 1.00f);
+
+    c[ImGuiCol_Button]               = ImVec4(0.22f, 0.20f, 0.12f, 0.80f);
+    c[ImGuiCol_ButtonHovered]        = ImVec4(0.35f, 0.30f, 0.14f, 0.90f);
+    c[ImGuiCol_ButtonActive]         = ImVec4(0.45f, 0.38f, 0.16f, 1.00f);
+
+    c[ImGuiCol_Header]               = ImVec4(0.18f, 0.16f, 0.10f, 0.70f);
+    c[ImGuiCol_HeaderHovered]        = ImVec4(0.28f, 0.24f, 0.12f, 0.80f);
+    c[ImGuiCol_HeaderActive]         = ImVec4(0.35f, 0.30f, 0.14f, 0.90f);
+
+    c[ImGuiCol_Separator]            = ImVec4(0.28f, 0.25f, 0.18f, 0.40f);
+    c[ImGuiCol_SeparatorHovered]     = ImVec4(0.50f, 0.42f, 0.20f, 0.70f);
+    c[ImGuiCol_SeparatorActive]      = ImVec4(0.65f, 0.55f, 0.25f, 1.00f);
+
+    c[ImGuiCol_ResizeGrip]           = ImVec4(0.30f, 0.27f, 0.18f, 0.30f);
+    c[ImGuiCol_ResizeGripHovered]    = ImVec4(0.50f, 0.44f, 0.26f, 0.60f);
+    c[ImGuiCol_ResizeGripActive]     = ImVec4(0.65f, 0.55f, 0.25f, 0.90f);
+
+    c[ImGuiCol_Tab]                  = ImVec4(0.14f, 0.13f, 0.10f, 0.86f);
+    c[ImGuiCol_TabHovered]           = ImVec4(0.35f, 0.30f, 0.14f, 0.90f);
+    c[ImGuiCol_TabActive]            = ImVec4(0.28f, 0.24f, 0.10f, 1.00f);
+    c[ImGuiCol_TabUnfocused]         = ImVec4(0.10f, 0.09f, 0.07f, 0.97f);
+    c[ImGuiCol_TabUnfocusedActive]   = ImVec4(0.18f, 0.16f, 0.10f, 1.00f);
+
+    c[ImGuiCol_Text]                 = ImVec4(0.90f, 0.87f, 0.78f, 1.00f);
+    c[ImGuiCol_TextDisabled]         = ImVec4(0.50f, 0.47f, 0.40f, 1.00f);
+
+    c[ImGuiCol_ModalWindowDimBg]     = ImVec4(0.00f, 0.00f, 0.00f, 0.60f);
+
+    c[ImGuiCol_NavHighlight]         = ImVec4(0.70f, 0.58f, 0.20f, 1.00f);
+
+    c[ImGuiCol_TableHeaderBg]        = ImVec4(0.14f, 0.13f, 0.10f, 1.00f);
+    c[ImGuiCol_TableBorderStrong]    = ImVec4(0.28f, 0.25f, 0.18f, 0.60f);
+    c[ImGuiCol_TableBorderLight]     = ImVec4(0.22f, 0.20f, 0.15f, 0.40f);
+    c[ImGuiCol_TableRowBg]           = ImVec4(0.00f, 0.00f, 0.00f, 0.00f);
+    c[ImGuiCol_TableRowBgAlt]        = ImVec4(0.10f, 0.10f, 0.08f, 0.30f);
+
+    c[ImGuiCol_PlotHistogram]        = ImVec4(0.65f, 0.55f, 0.15f, 1.00f);
+    c[ImGuiCol_PlotHistogramHovered] = ImVec4(0.80f, 0.68f, 0.20f, 1.00f);
+}
+
 static const ImU32 kClickColours[7] = {
     IM_COL32(231,  76,  60, 220),
     IM_COL32( 39, 174,  96, 220),
@@ -50,6 +163,24 @@ static void DrawDashedLine(ImDrawList* dl, ImVec2 p1, ImVec2 p2, ImU32 col,
 
 void UI_RenderSettings()
 {
+    ThemeGuard themeGuard;
+
+    // Detect panel open: if more than 5 frames have elapsed since last render call,
+    // the panel was closed and has just re-opened. Capture current map to auto-expand.
+    static int      s_lastFrame    = -999;
+    static bool     s_justOpened   = false;
+    static uint32_t s_openedMapId  = 0;
+    {
+        int frame = ImGui::GetFrameCount();
+        if (frame - s_lastFrame > 5) {
+            s_justOpened  = (g_MumbleLink != nullptr);
+            s_openedMapId = s_justOpened
+                ? MapData::NormalizeMapId(g_MumbleLink->Context.MapID)
+                : 0;
+        }
+        s_lastFrame = frame;
+    }
+
     ImGui::TextColored(ImVec4(0.8f, 0.7f, 0.2f, 1.0f), "SkipAlready — NPC Macro Manager");
     ImGui::Separator();
 
@@ -125,22 +256,28 @@ void UI_RenderSettings()
         bool grpHas = false;
         for (const auto& entry : grp.maps)
             for (const auto& m : g_Macros)
-                if (m.mapId == entry.id) { grpHas = true; break; }
+                if (MapData::NormalizeMapId(m.mapId) == entry.id) { grpHas = true; break; }
         if (!grpHas) continue;
 
         ImGui::PushID(grp.groupName);
+        if (s_justOpened && s_openedMapId != 0) {
+            for (const auto& entry : grp.maps)
+                if (entry.id == s_openedMapId) { ImGui::SetNextItemOpen(true, ImGuiCond_Always); break; }
+        }
         if (ImGui::CollapsingHeader(grp.groupName)) {
             ImGui::Indent(16.0f);
             for (const auto& entry : grp.maps) {
                 bool mapHas = false;
                 for (const auto& m : g_Macros)
-                    if (m.mapId == entry.id) { mapHas = true; break; }
+                    if (MapData::NormalizeMapId(m.mapId) == entry.id) { mapHas = true; break; }
                 if (!mapHas) continue;
 
                 ImGui::PushID((int)entry.id);
+                if (s_justOpened && entry.id == s_openedMapId)
+                    ImGui::SetNextItemOpen(true, ImGuiCond_Always);
                 if (ImGui::CollapsingHeader(entry.name)) {
                     for (int i = 0; i < (int)g_Macros.size(); ++i) {
-                        if (g_Macros[i].mapId != entry.id) continue;
+                        if (MapData::NormalizeMapId(g_Macros[i].mapId) != entry.id) continue;
                         if (RenderMacroRow(i)) --i;
                     }
                 }
@@ -158,7 +295,7 @@ void UI_RenderSettings()
             bool found = false;
             for (const auto& grp : MapData::GetMapGroups())
                 for (const auto& e : grp.maps)
-                    if (m.mapId == e.id) { found = true; break; }
+                    if (MapData::NormalizeMapId(m.mapId) == e.id) { found = true; break; }
             if (!found) { hasUnknown = true; break; }
         }
         if (hasUnknown && ImGui::CollapsingHeader("Unknown Map")) {
@@ -166,7 +303,7 @@ void UI_RenderSettings()
                 bool found = false;
                 for (const auto& grp : MapData::GetMapGroups())
                     for (const auto& e : grp.maps)
-                        if (g_Macros[i].mapId == e.id) { found = true; break; }
+                        if (MapData::NormalizeMapId(g_Macros[i].mapId) == e.id) { found = true; break; }
                 if (found) continue;
                 if (RenderMacroRow(i)) --i;
             }
@@ -217,6 +354,8 @@ void UI_RenderSettings()
             g_CapturingInteractKey = true;
         }
     }
+
+    s_justOpened = false;
 }
 
 static void UI_RenderMacroEditor()
@@ -239,7 +378,7 @@ static void UI_RenderMacroEditor()
     // Properties
     ImGui::SetNextItemWidth(120.0f);
     ImGui::InputFloat("Proximity radius (m)", &s_EditorMacro.proximityRadius, 0.1f, 1.0f, "%.2f");
-    s_EditorMacro.proximityRadius = std::max(0.1f, s_EditorMacro.proximityRadius);
+    s_EditorMacro.proximityRadius = std::clamp(s_EditorMacro.proximityRadius, 0.1f, 5.0f);
 
     ImGui::SetNextItemWidth(80.0f);
     ImGui::InputInt("Repeat count", &s_EditorMacro.repeatCount);
@@ -424,6 +563,7 @@ static void UI_RenderClickOverlay()
 
 void UI_RenderOverlay()
 {
+    ThemeGuard themeGuard;
     UI_RenderClickOverlay();
     UI_RenderMacroEditor();
 
@@ -683,31 +823,29 @@ void UI_RenderOverlay()
     // Proximity prompt (shown when triggered OR when unlocked for repositioning)
     if (!hasTriggered && g_Config.proximityWinLocked) return;
 
-    float pw = 360.0f;
-    float ph = !hasTriggered ? 60.0f
-             : isPlaying     ? 105.0f
-             :                 135.0f;
+    float pw = 240.0f;
 
     float px = (g_Config.proximityWinX < 0.0f)
         ? (io.DisplaySize.x - pw) * 0.5f
         : g_Config.proximityWinX;
     float py = (g_Config.proximityWinY < 0.0f)
-        ? io.DisplaySize.y - ph - 60.0f
+        ? io.DisplaySize.y - 160.0f
         : g_Config.proximityWinY;
 
     px = std::max(0.0f, std::min(px, io.DisplaySize.x - pw));
-    py = std::max(0.0f, std::min(py, io.DisplaySize.y - ph));
+    py = std::max(0.0f, py);
 
     if (g_Config.proximityWinLocked)
         ImGui::SetNextWindowPos(ImVec2(px, py), ImGuiCond_Always);
     else
         ImGui::SetNextWindowPos(ImVec2(px, py), ImGuiCond_Appearing);
 
-    ImGui::SetNextWindowSize(ImVec2(pw, ph), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(pw, 0), ImGuiCond_Always);
     ImGui::SetNextWindowBgAlpha(hasTriggered ? 0.88f : 0.40f);
 
-    ImGuiWindowFlags promptFlags = ImGuiWindowFlags_NoDecoration |
-                                   ImGuiWindowFlags_NoSavedSettings;
+    ImGuiWindowFlags promptFlags = ImGuiWindowFlags_NoDecoration  |
+                                   ImGuiWindowFlags_NoSavedSettings |
+                                   ImGuiWindowFlags_AlwaysAutoResize;
     if (g_Config.proximityWinLocked) promptFlags |= ImGuiWindowFlags_NoMove;
 
     if (ImGui::Begin("##SkipPrompt", nullptr, promptFlags)) {
@@ -723,48 +861,84 @@ void UI_RenderOverlay()
         if (!hasTriggered) {
             ImGui::TextDisabled("Drag to reposition");
         } else if (isPlaying) {
-            // Running state — prominent display
+            // Running state
             Macro& m = g_Macros[idx];
             ImGui::TextColored(ImVec4(0.9f, 0.8f, 0.3f, 1.0f), "%s", m.name.c_str());
             ImGui::Separator();
             ImGui::Spacing();
 
             const char* runText = "Running Macro...";
-            ImGui::SetWindowFontScale(1.4f);
+            ImGui::SetWindowFontScale(1.2f);
             float textW = ImGui::CalcTextSize(runText).x;
             ImGui::SetCursorPosX((ImGui::GetContentRegionAvail().x - textW) * 0.5f);
             ImGui::TextColored(ImVec4(0.3f, 1.0f, 0.45f, 1.0f), "%s", runText);
             ImGui::SetWindowFontScale(1.0f);
 
             ImGui::Spacing();
-            float btnW = 60.0f;
-            ImGui::SetCursorPosX((ImGui::GetContentRegionAvail().x - btnW) * 0.5f);
-            if (ImGui::Button("Stop", ImVec2(btnW, 0)))
+            if (ImGui::Button("Stop", ImVec2(-1, 0)))
                 MacroPlayer_Stop();
         } else {
-            // Normal state — action buttons
+            // Normal state
             Macro& m = g_Macros[idx];
             ImGui::TextColored(ImVec4(0.9f, 0.8f, 0.3f, 1.0f), "%s", m.name.c_str());
             if (Navigator_IsActive() && Navigator_TargetIndex() == idx) {
                 ImGui::SameLine();
-                ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), " [Navigating]");
+                ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), " [Nav]");
             }
             ImGui::Separator();
             ImGui::Spacing();
 
-            if (!m.interactTrigger) {
-                if (ImGui::Button("Run macro"))
-                    MacroPlayer_Play(m); // no dismiss — window auto-dismisses when done
+            // Repeat count spinner
+            {
+                float bw      = ImGui::GetContentRegionAvail().x;
+                float btnW    = ImGui::GetFrameHeight();
+                float numW    = 36.0f;
+                float totalW  = btnW + numW + btnW + ImGui::GetStyle().ItemSpacing.x * 2;
+                float labelW  = ImGui::CalcTextSize("Repeats:").x;
+                float rowW    = labelW + ImGui::GetStyle().ItemSpacing.x + totalW;
+                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (bw - rowW) * 0.5f);
+                ImGui::TextDisabled("Repeats:");
                 ImGui::SameLine();
-            } else {
-                ImGui::TextDisabled("(Press interact key to run)");
+                ImGui::PushButtonRepeat(true);
+                if (ImGui::Button("-##rep", ImVec2(btnW, 0)) && m.repeatCount > 1) {
+                    m.repeatCount--;
+                    SA_SaveMacros();
+                }
                 ImGui::SameLine();
+                ImGui::Text("%d", m.repeatCount);
+                ImGui::SameLine();
+                if (ImGui::Button("+##rep", ImVec2(btnW, 0)) && m.repeatCount < 99) {
+                    m.repeatCount++;
+                    SA_SaveMacros();
+                }
+                ImGui::PopButtonRepeat();
             }
-            if (ImGui::Button("Interact normally"))
+
+            ImGui::Spacing();
+
+            if (m.interactTrigger) {
+                // Banner
+                float bw = ImGui::GetContentRegionAvail().x;
+                float bh = ImGui::GetFrameHeight();
+                ImVec2 bMin = ImGui::GetCursorScreenPos();
+                ImGui::GetWindowDrawList()->AddRectFilled(
+                    bMin, ImVec2(bMin.x + bw, bMin.y + bh),
+                    IM_COL32(80, 65, 15, 200), 4.0f);
+                const char* bannerText = "Macro will run upon interact";
+                float tw = ImGui::CalcTextSize(bannerText).x;
+                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (bw - tw) * 0.5f);
+                ImGui::TextColored(ImVec4(0.95f, 0.82f, 0.35f, 1.0f), "%s", bannerText);
+            } else {
+                if (ImGui::Button("Run macro", ImVec2(-1, 0)))
+                    MacroPlayer_Play(m);
+            }
+
+            ImGui::Spacing();
+            if (ImGui::Button("Interact normally", ImVec2(-1, 0)))
                 ProximityMonitor_Dismiss(idx);
 
             ImGui::Spacing();
-            if (ImGui::Button("Disable macro for this NPC")) {
+            if (ImGui::Button("Disable macro for this NPC", ImVec2(-1, 0))) {
                 m.enabled = false;
                 ProximityMonitor_Dismiss(idx);
                 SA_SaveMacros();

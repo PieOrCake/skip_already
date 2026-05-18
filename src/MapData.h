@@ -63,7 +63,7 @@ inline const std::vector<MapGroup>& GetMapGroups() {
         }},
         { "Heart of Thorns", {
             { 1042u, "Verdant Brink" },
-            { 1052u, "Verdant Brink" },
+            { 1052u, "Verdant Brink (Night)" },
             { 1043u, "Auric Basin" },
             { 1045u, "Tangled Depths" },
             { 1041u, "Dragon's Stand" },
@@ -81,7 +81,6 @@ inline const std::vector<MapGroup>& GetMapGroups() {
         { "Path of Fire", {
             { 1210u, "Crystal Oasis" },
             { 1211u, "Desert Highlands" },
-            { 1215u, "Windswept Haven" },
             { 1226u, "The Desolation" },
             { 1228u, "Elon Riverlands" },
             { 1248u, "Domain of Vabbi" },
@@ -114,8 +113,6 @@ inline const std::vector<MapGroup>& GetMapGroups() {
             { 1510u, "Skywatch Archipelago" },
             { 1517u, "Amnytas" },
             { 1526u, "Inner Nayos" },
-            { 1593u, "Starlit Weald" },
-            { 1595u, "Shipwreck Strand" },
             { 1609u, "Guardian's Glade" },
             { 1596u, "Comosus Isle" },
         }},
@@ -126,6 +123,17 @@ inline const std::vector<MapGroup>& GetMapGroups() {
             { 1575u, "Mistburned Barrens" },
             { 1558u, "Hearth's Glow" },
             { 1557u, "Abandoned Homestead" },
+        }},
+        { "Visions of Eternity", {
+            { 1593u, "Starlit Weald" },
+            { 1595u, "Shipwreck Strand" },
+            { 1622u, "Eternity's Garden" },
+        }},
+        { "Guild Halls", {
+            { 1068u, "Gilded Hollow" },
+            { 1069u, "Lost Precipice" },
+            { 1214u, "Windswept Haven" },
+            { 1419u, "Isle of Reflection" },
         }},
         { "WvW", {
             { 38u, "Eternal Battlegrounds" },
@@ -219,6 +227,20 @@ inline const std::vector<MapGroup>& GetMapGroups() {
     return kGroups;
 }
 
+// Maps guild hall variant IDs to their canonical (lowest) ID so all upgrade
+// tiers of the same hall match a single map selector entry.
+inline uint32_t NormalizeMapId(uint32_t id) {
+    static const std::unordered_map<uint32_t, uint32_t> kAliases = {
+        { 1052u, 1042u }, // Verdant Brink (Night) -> Verdant Brink
+        { 1101u, 1068u }, { 1107u, 1068u }, { 1108u, 1068u }, { 1121u, 1068u }, // Gilded Hollow
+        { 1071u, 1069u }, { 1076u, 1069u }, { 1104u, 1069u }, { 1124u, 1069u }, // Lost Precipice
+        { 1215u, 1214u }, { 1224u, 1214u }, { 1232u, 1214u }, { 1243u, 1214u }, { 1250u, 1214u }, // Windswept Haven
+        { 1426u, 1419u }, { 1435u, 1419u }, { 1444u, 1419u }, { 1462u, 1419u }, // Isle of Reflection
+    };
+    auto it = kAliases.find(id);
+    return it != kAliases.end() ? it->second : id;
+}
+
 // Flat lookup: map ID -> name
 inline const std::string& GetMapName(uint32_t mapId) {
     static const std::unordered_map<uint32_t, std::string> kFlat = []() {
@@ -229,7 +251,7 @@ inline const std::string& GetMapName(uint32_t mapId) {
         return m;
     }();
     static const std::string kUnknown = "Unknown Map";
-    auto it = kFlat.find(mapId);
+    auto it = kFlat.find(NormalizeMapId(mapId));
     return it != kFlat.end() ? it->second : kUnknown;
 }
 

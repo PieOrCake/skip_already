@@ -134,6 +134,8 @@ static void AddonLoad(AddonAPI_t* aAPI)
         (void* (*)(size_t, void*))APIDefs->ImguiMalloc,
         (void (*)(void*, void*))APIDefs->ImguiFree);
 
+    UI_BuildTheme();
+
     g_MumbleLink = (Mumble::Data*)APIDefs->DataLink_Get(DL_MUMBLE_LINK);
 
     g_GameHwnd = FindWindowA("ArenaNet_Dx_Window_Class", nullptr);

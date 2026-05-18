@@ -4,3 +4,7 @@ build/
 *.obj
 handover.md
 CLAUDE.md
+initial_prompt.md
+plans/
+.superpowers/
+docs/superpowers/
