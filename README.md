@@ -8,6 +8,12 @@ This addon has been largely created using Claude. I understand that some folks h
 
 If an LLM creating software upsets you, then perhaps this repo isn't for you. Move on, and enjoy your day.
 
+## Screenshots
+
+![Options panel](screenshots/options.png)
+![Macro editor](screenshots/edit.png)
+![Autorun window](screenshots/autorun.png)
+
 ## Features
 
 - **Macro recording** — approach an NPC, press Start Recording, click through the dialog, press Stop. The macro is saved and named automatically from your location.
@@ -17,12 +23,6 @@ If an LLM creating software upsets you, then perhaps this repo isn't for you. Mo
 - **Repeats** — run a macro multiple times in one go (useful for Mystic Forge or bulk crafting).
 - **Navigation** — compass with bearing and live distance readout, plus a world-space pulsing marker above the NPC location.
 - **Settings grouped by map** — macros are listed under their expansion and map, and the current map is expanded automatically when you open settings.
-
-## Screenshots
-
-![Options panel](screenshots/options.png)
-![Macro editor](screenshots/edit.png)
-![Autorun window](screenshots/autorun.png)
 
 ## Requirements
 
