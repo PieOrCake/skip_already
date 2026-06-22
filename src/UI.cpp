@@ -636,6 +636,48 @@ static void UI_RenderCopyPicker()
     if (g_Macros.size() > 1 && !filtered.empty())
         ImGui::EndChild();
 
+    ImGui::Separator();
+
+    int selCount = 0;
+    for (char v : s_CopyTargets) if (v) ++selCount;
+
+    bool noSelection = (selCount == 0);
+    if (noSelection) ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
+    char btnLabel[48];
+    snprintf(btnLabel, sizeof(btnLabel), "Copy to %d selected", selCount);
+    bool copyClicked = ImGui::Button(btnLabel) && !noSelection;
+    if (noSelection) ImGui::PopStyleVar();
+
+    if (copyClicked) {
+        // Commit the source editor state first (mirrors Save, minus closing the editor).
+        s_EditorMacro.name = s_EditorNameBuf;
+        g_Macros[s_EditorIndex] = s_EditorMacro;
+
+        // Copy action-only fields onto each selected target.
+        int applied = 0;
+        for (int i = 0; i < (int)g_Macros.size(); ++i) {
+            if (i == s_EditorIndex) continue;
+            if (i >= (int)s_CopyTargets.size() || !s_CopyTargets[i]) continue;
+            g_Macros[i].clicks          = s_EditorMacro.clicks;
+            g_Macros[i].repeatCount     = s_EditorMacro.repeatCount;
+            g_Macros[i].initialDelayMs  = s_EditorMacro.initialDelayMs;
+            g_Macros[i].interactTrigger = s_EditorMacro.interactTrigger;
+            ++applied;
+        }
+
+        SA_SaveMacros();
+
+        char msg[48];
+        snprintf(msg, sizeof(msg), "Copied to %d macro%s.", applied, applied == 1 ? "" : "s");
+        s_CopyConfirmMsg  = msg;
+        s_CopyConfirmTime = ImGui::GetTime();
+        s_CopyPickerOpen  = false;
+    }
+
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel"))
+        s_CopyPickerOpen = false;
+
     ImGui::End();
 }
 
