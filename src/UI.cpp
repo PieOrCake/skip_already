@@ -12,6 +12,7 @@
 #include <cstring>
 #include <cmath>
 #include <chrono>
+#include <cctype>
 
 static std::vector<SparkEntry> s_ActiveSparks; // accumulated across frames, faded out over time
 
@@ -19,6 +20,29 @@ static bool  s_EditorOpen    = false;
 static int   s_EditorIndex   = -1;
 static Macro s_EditorMacro   = {};
 static char  s_EditorNameBuf[128] = {};
+
+// --- Copy-action picker state ---
+static bool        s_CopyPickerOpen  = false;
+static char        s_CopySearchBuf[64] = {};
+static std::vector<char> s_CopyTargets;        // 1 = target selected; index-aligned to g_Macros
+static std::string s_CopyConfirmMsg;
+static double      s_CopyConfirmTime = -100.0; // ImGui::GetTime() when the message was set
+
+// --- Delete-confirmation state ---
+static int         s_PendingDeleteIndex = -1; // g_Macros index awaiting delete confirmation; -1 = none
+static std::string s_PendingDeleteName;       // name shown in the confirm popup
+
+// Case-insensitive substring test; empty needle matches everything.
+static bool ContainsCI(const std::string& haystack, const char* needle)
+{
+    if (!needle || needle[0] == '\0') return true;
+    std::string h = haystack, n = needle;
+    std::transform(h.begin(), h.end(), h.begin(),
+                   [](unsigned char c){ return (char)std::tolower(c); });
+    std::transform(n.begin(), n.end(), n.begin(),
+                   [](unsigned char c){ return (char)std::tolower(c); });
+    return h.find(n) != std::string::npos;
+}
 
 // --- GW2-Themed UI Style ---
 
@@ -238,13 +262,9 @@ void UI_RenderSettings()
         }
         ImGui::SameLine();
         if (ImGui::SmallButton("Delete")) {
-            ProximityMonitor_OnMacroDeleted(i);
-            g_Macros.erase(g_Macros.begin() + i);
-            SA_SaveMacros();
-            if (s_EditorIndex == i)                         { s_EditorOpen = false; s_EditorIndex = -1; }
-            else if (s_EditorIndex > i)                     --s_EditorIndex;
-            else if (s_EditorIndex >= (int)g_Macros.size()) { s_EditorOpen = false; s_EditorIndex = -1; }
-            deleted = true;
+            // Defer the actual delete to a confirmation popup rendered after the list.
+            s_PendingDeleteIndex = i;
+            s_PendingDeleteName  = m.name;
         }
 
         ImGui::PopID();
@@ -308,6 +328,37 @@ void UI_RenderSettings()
                 if (RenderMacroRow(i)) --i;
             }
         }
+    }
+
+    // ---- Delete confirmation popup ----
+    if (s_PendingDeleteIndex >= 0 && !ImGui::IsPopupOpen("Delete macro?##SADeleteConfirm"))
+        ImGui::OpenPopup("Delete macro?##SADeleteConfirm");
+
+    if (ImGui::BeginPopupModal("Delete macro?##SADeleteConfirm", nullptr,
+                               ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::Text("Delete \"%s\"?", s_PendingDeleteName.c_str());
+        ImGui::TextDisabled("This cannot be undone.");
+        ImGui::Spacing();
+
+        if (ImGui::Button("Delete")) {
+            int i = s_PendingDeleteIndex;
+            if (i >= 0 && i < (int)g_Macros.size()) {
+                ProximityMonitor_OnMacroDeleted(i);
+                g_Macros.erase(g_Macros.begin() + i);
+                SA_SaveMacros();
+                if (s_EditorIndex == i)                         { s_EditorOpen = false; s_EditorIndex = -1; }
+                else if (s_EditorIndex > i)                     --s_EditorIndex;
+                else if (s_EditorIndex >= (int)g_Macros.size()) { s_EditorOpen = false; s_EditorIndex = -1; }
+            }
+            s_PendingDeleteIndex = -1;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel")) {
+            s_PendingDeleteIndex = -1;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
     }
 
     ImGui::Spacing();
@@ -487,6 +538,176 @@ static void UI_RenderMacroEditor()
     if (ImGui::Button("Cancel")) {
         s_EditorOpen = false;
     }
+    ImGui::SameLine();
+    if (ImGui::Button("Copy action to...")) {
+        s_CopyTargets.assign(g_Macros.size(), 0);
+        s_CopySearchBuf[0] = '\0';
+        s_CopyPickerOpen = true;
+    }
+    if (!s_CopyConfirmMsg.empty() && ImGui::GetTime() - s_CopyConfirmTime < 3.0) {
+        ImGui::SameLine();
+        ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "%s", s_CopyConfirmMsg.c_str());
+    }
+
+    ImGui::End();
+}
+
+static void UI_RenderCopyPicker()
+{
+    if (!s_CopyPickerOpen)
+        return;
+
+    // Source macro must still be valid (editor open and index in range).
+    if (s_EditorIndex < 0 || s_EditorIndex >= (int)g_Macros.size()) {
+        s_CopyPickerOpen = false;
+        return;
+    }
+    if ((int)s_CopyTargets.size() != (int)g_Macros.size())
+        s_CopyTargets.assign(g_Macros.size(), 0);
+
+    ImGui::SetNextWindowSize(ImVec2(360.0f, 440.0f), ImGuiCond_Appearing);
+    if (!ImGui::Begin("Copy action to...##SkipAlreadyCopyPicker", &s_CopyPickerOpen)) {
+        ImGui::End();
+        return;
+    }
+
+    ImGui::TextWrapped("Copy this macro's action (clicks, delays, repeat count, initial "
+                       "delay, interact trigger) onto the macros you tick below. Their "
+                       "name and location are left unchanged. This overwrites the "
+                       "target's existing clicks.");
+    ImGui::Separator();
+
+    // Name search bar.
+    ImGui::SetNextItemWidth(-1.0f);
+    ImGui::InputTextWithHint("##copysearch", "Search by name (e.g. junk)",
+                             s_CopySearchBuf, sizeof(s_CopySearchBuf));
+
+    // Build the filtered index list (exclude the source macro itself).
+    std::vector<int> filtered;
+    for (int i = 0; i < (int)g_Macros.size(); ++i) {
+        if (i == s_EditorIndex) continue;
+        if (ContainsCI(g_Macros[i].name, s_CopySearchBuf))
+            filtered.push_back(i);
+    }
+
+    // Bulk-selection buttons operate on the currently filtered set.
+    if (ImGui::SmallButton("Select all"))
+        for (int idx : filtered) s_CopyTargets[idx] = 1;
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Clear"))
+        for (int idx : filtered) s_CopyTargets[idx] = 0;
+
+    // One checkbox row for a macro index.
+    auto renderMacroCheckbox = [&](int i) {
+        ImGui::PushID(i);
+        bool checked = s_CopyTargets[i] != 0;
+        if (ImGui::Checkbox("##sel", &checked))
+            s_CopyTargets[i] = checked ? 1 : 0;
+        ImGui::SameLine();
+        ImGui::TextUnformatted(g_Macros[i].name.c_str());
+        ImGui::PopID();
+    };
+
+    float listH = ImGui::GetContentRegionAvail().y - 36.0f;
+    if (listH < 80.0f) listH = 80.0f;
+
+    if (g_Macros.size() <= 1) {
+        ImGui::TextDisabled("No other macros to copy to.");
+    } else if (filtered.empty()) {
+        ImGui::TextDisabled("No macros match your search.");
+    } else {
+        ImGui::BeginChild("##copylist", ImVec2(0.0f, listH), true);
+        // Grouped: expansion -> map (same logic as the settings list).
+        for (const auto& grp : MapData::GetMapGroups()) {
+            bool grpHas = false;
+            for (int idx : filtered)
+                for (const auto& entry : grp.maps)
+                    if (MapData::NormalizeMapId(g_Macros[idx].mapId) == entry.id) { grpHas = true; break; }
+            if (!grpHas) continue;
+
+            ImGui::PushID(grp.groupName);
+            if (ImGui::CollapsingHeader(grp.groupName, ImGuiTreeNodeFlags_DefaultOpen)) {
+                ImGui::Indent(12.0f);
+                for (const auto& entry : grp.maps) {
+                    std::vector<int> inMap;
+                    for (int idx : filtered)
+                        if (MapData::NormalizeMapId(g_Macros[idx].mapId) == entry.id)
+                            inMap.push_back(idx);
+                    if (inMap.empty()) continue;
+
+                    ImGui::PushID((int)entry.id);
+                    ImGui::TextDisabled("%s", entry.name);
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("select all"))
+                        for (int idx : inMap) s_CopyTargets[idx] = 1;
+                    for (int idx : inMap) renderMacroCheckbox(idx);
+                    ImGui::PopID();
+                }
+                ImGui::Unindent(12.0f);
+            }
+            ImGui::PopID();
+        }
+
+        // Macros whose map isn't in MapData (unknown / modded).
+        std::vector<int> unknown;
+        for (int idx : filtered) {
+            bool found = false;
+            for (const auto& grp : MapData::GetMapGroups())
+                for (const auto& e : grp.maps)
+                    if (MapData::NormalizeMapId(g_Macros[idx].mapId) == e.id) { found = true; break; }
+            if (!found) unknown.push_back(idx);
+        }
+        if (!unknown.empty() && ImGui::CollapsingHeader("Unknown Map", ImGuiTreeNodeFlags_DefaultOpen)) {
+            ImGui::Indent(12.0f);
+            if (ImGui::SmallButton("select all##unknown"))
+                for (int idx : unknown) s_CopyTargets[idx] = 1;
+            for (int idx : unknown) renderMacroCheckbox(idx);
+            ImGui::Unindent(12.0f);
+        }
+        ImGui::EndChild();
+    }
+
+    ImGui::Separator();
+
+    int selCount = 0;
+    for (char v : s_CopyTargets) if (v) ++selCount;
+
+    bool noSelection = (selCount == 0);
+    if (noSelection) ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
+    char btnLabel[48];
+    snprintf(btnLabel, sizeof(btnLabel), "Copy to %d selected", selCount);
+    bool copyClicked = ImGui::Button(btnLabel) && !noSelection;
+    if (noSelection) ImGui::PopStyleVar();
+
+    if (copyClicked) {
+        // Commit the source editor state first (mirrors Save, minus closing the editor).
+        s_EditorMacro.name = s_EditorNameBuf;
+        g_Macros[s_EditorIndex] = s_EditorMacro;
+
+        // Copy action-only fields onto each selected target.
+        int applied = 0;
+        for (int i = 0; i < (int)g_Macros.size(); ++i) {
+            if (i == s_EditorIndex) continue;
+            if (i >= (int)s_CopyTargets.size() || !s_CopyTargets[i]) continue;
+            g_Macros[i].clicks          = s_EditorMacro.clicks;
+            g_Macros[i].repeatCount     = s_EditorMacro.repeatCount;
+            g_Macros[i].initialDelayMs  = s_EditorMacro.initialDelayMs;
+            g_Macros[i].interactTrigger = s_EditorMacro.interactTrigger;
+            ++applied;
+        }
+
+        SA_SaveMacros();
+
+        char msg[48];
+        snprintf(msg, sizeof(msg), "Copied to %d macro%s.", applied, applied == 1 ? "" : "s");
+        s_CopyConfirmMsg  = msg;
+        s_CopyConfirmTime = ImGui::GetTime();
+        s_CopyPickerOpen  = false;
+    }
+
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel"))
+        s_CopyPickerOpen = false;
 
     ImGui::End();
 }
@@ -566,6 +787,7 @@ void UI_RenderOverlay()
     ThemeGuard themeGuard;
     UI_RenderClickOverlay();
     UI_RenderMacroEditor();
+    UI_RenderCopyPicker();
 
     // ---- Click sparkles (visual confirmation of each synthetic click during playback) ----
     MacroPlayer_DrainSparks(s_ActiveSparks);
