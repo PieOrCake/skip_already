@@ -28,6 +28,10 @@ static std::vector<char> s_CopyTargets;        // 1 = target selected; index-ali
 static std::string s_CopyConfirmMsg;
 static double      s_CopyConfirmTime = -100.0; // ImGui::GetTime() when the message was set
 
+// --- Delete-confirmation state ---
+static int         s_PendingDeleteIndex = -1; // g_Macros index awaiting delete confirmation; -1 = none
+static std::string s_PendingDeleteName;       // name shown in the confirm popup
+
 // Case-insensitive substring test; empty needle matches everything.
 static bool ContainsCI(const std::string& haystack, const char* needle)
 {
@@ -258,13 +262,9 @@ void UI_RenderSettings()
         }
         ImGui::SameLine();
         if (ImGui::SmallButton("Delete")) {
-            ProximityMonitor_OnMacroDeleted(i);
-            g_Macros.erase(g_Macros.begin() + i);
-            SA_SaveMacros();
-            if (s_EditorIndex == i)                         { s_EditorOpen = false; s_EditorIndex = -1; }
-            else if (s_EditorIndex > i)                     --s_EditorIndex;
-            else if (s_EditorIndex >= (int)g_Macros.size()) { s_EditorOpen = false; s_EditorIndex = -1; }
-            deleted = true;
+            // Defer the actual delete to a confirmation popup rendered after the list.
+            s_PendingDeleteIndex = i;
+            s_PendingDeleteName  = m.name;
         }
 
         ImGui::PopID();
@@ -328,6 +328,37 @@ void UI_RenderSettings()
                 if (RenderMacroRow(i)) --i;
             }
         }
+    }
+
+    // ---- Delete confirmation popup ----
+    if (s_PendingDeleteIndex >= 0 && !ImGui::IsPopupOpen("Delete macro?##SADeleteConfirm"))
+        ImGui::OpenPopup("Delete macro?##SADeleteConfirm");
+
+    if (ImGui::BeginPopupModal("Delete macro?##SADeleteConfirm", nullptr,
+                               ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::Text("Delete \"%s\"?", s_PendingDeleteName.c_str());
+        ImGui::TextDisabled("This cannot be undone.");
+        ImGui::Spacing();
+
+        if (ImGui::Button("Delete")) {
+            int i = s_PendingDeleteIndex;
+            if (i >= 0 && i < (int)g_Macros.size()) {
+                ProximityMonitor_OnMacroDeleted(i);
+                g_Macros.erase(g_Macros.begin() + i);
+                SA_SaveMacros();
+                if (s_EditorIndex == i)                         { s_EditorOpen = false; s_EditorIndex = -1; }
+                else if (s_EditorIndex > i)                     --s_EditorIndex;
+                else if (s_EditorIndex >= (int)g_Macros.size()) { s_EditorOpen = false; s_EditorIndex = -1; }
+            }
+            s_PendingDeleteIndex = -1;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel")) {
+            s_PendingDeleteIndex = -1;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
     }
 
     ImGui::Spacing();
