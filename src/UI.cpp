@@ -12,6 +12,7 @@
 #include <cstring>
 #include <cmath>
 #include <chrono>
+#include <cctype>
 
 static std::vector<SparkEntry> s_ActiveSparks; // accumulated across frames, faded out over time
 
@@ -19,6 +20,25 @@ static bool  s_EditorOpen    = false;
 static int   s_EditorIndex   = -1;
 static Macro s_EditorMacro   = {};
 static char  s_EditorNameBuf[128] = {};
+
+// --- Copy-action picker state ---
+static bool        s_CopyPickerOpen  = false;
+static char        s_CopySearchBuf[64] = {};
+static std::vector<char> s_CopyTargets;        // 1 = target selected; index-aligned to g_Macros
+static std::string s_CopyConfirmMsg;
+static double      s_CopyConfirmTime = -100.0; // ImGui::GetTime() when the message was set
+
+// Case-insensitive substring test; empty needle matches everything.
+static bool ContainsCI(const std::string& haystack, const char* needle)
+{
+    if (!needle || needle[0] == '\0') return true;
+    std::string h = haystack, n = needle;
+    std::transform(h.begin(), h.end(), h.begin(),
+                   [](unsigned char c){ return (char)std::tolower(c); });
+    std::transform(n.begin(), n.end(), n.begin(),
+                   [](unsigned char c){ return (char)std::tolower(c); });
+    return h.find(n) != std::string::npos;
+}
 
 // --- GW2-Themed UI Style ---
 
@@ -487,6 +507,54 @@ static void UI_RenderMacroEditor()
     if (ImGui::Button("Cancel")) {
         s_EditorOpen = false;
     }
+    ImGui::SameLine();
+    if (ImGui::Button("Copy action to...")) {
+        s_CopyTargets.assign(g_Macros.size(), 0);
+        s_CopySearchBuf[0] = '\0';
+        s_CopyPickerOpen = true;
+    }
+    if (!s_CopyConfirmMsg.empty() && ImGui::GetTime() - s_CopyConfirmTime < 3.0) {
+        ImGui::SameLine();
+        ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.4f, 1.0f), "%s", s_CopyConfirmMsg.c_str());
+    }
+
+    ImGui::End();
+}
+
+static void UI_RenderCopyPicker()
+{
+    if (!s_CopyPickerOpen)
+        return;
+
+    // Source macro must still be valid (editor open and index in range).
+    if (s_EditorIndex < 0 || s_EditorIndex >= (int)g_Macros.size()) {
+        s_CopyPickerOpen = false;
+        return;
+    }
+    if ((int)s_CopyTargets.size() != (int)g_Macros.size())
+        s_CopyTargets.assign(g_Macros.size(), 0);
+
+    ImGui::SetNextWindowSize(ImVec2(360.0f, 440.0f), ImGuiCond_Appearing);
+    if (!ImGui::Begin("Copy action to...##SkipAlreadyCopyPicker", &s_CopyPickerOpen)) {
+        ImGui::End();
+        return;
+    }
+
+    ImGui::TextWrapped("Copy this macro's action (clicks, delays, repeat count, initial "
+                       "delay, interact trigger) onto the macros you tick below. Their "
+                       "name and location are left unchanged. This overwrites the "
+                       "target's existing clicks.");
+    ImGui::Separator();
+
+    // Name search bar.
+    ImGui::SetNextItemWidth(-1.0f);
+    ImGui::InputTextWithHint("##copysearch", "Search by name (e.g. junk)",
+                             s_CopySearchBuf, sizeof(s_CopySearchBuf));
+
+    // (List and confirm footer added in later tasks.)
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel"))
+        s_CopyPickerOpen = false;
 
     ImGui::End();
 }
@@ -566,6 +634,7 @@ void UI_RenderOverlay()
     ThemeGuard themeGuard;
     UI_RenderClickOverlay();
     UI_RenderMacroEditor();
+    UI_RenderCopyPicker();
 
     // ---- Click sparkles (visual confirmation of each synthetic click during playback) ----
     MacroPlayer_DrainSparks(s_ActiveSparks);
