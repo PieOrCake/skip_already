@@ -551,10 +551,90 @@ static void UI_RenderCopyPicker()
     ImGui::InputTextWithHint("##copysearch", "Search by name (e.g. junk)",
                              s_CopySearchBuf, sizeof(s_CopySearchBuf));
 
-    // (List and confirm footer added in later tasks.)
+    // Build the filtered index list (exclude the source macro itself).
+    std::vector<int> filtered;
+    for (int i = 0; i < (int)g_Macros.size(); ++i) {
+        if (i == s_EditorIndex) continue;
+        if (ContainsCI(g_Macros[i].name, s_CopySearchBuf))
+            filtered.push_back(i);
+    }
+
+    // Bulk-selection buttons operate on the currently filtered set.
+    if (ImGui::SmallButton("Select all"))
+        for (int idx : filtered) s_CopyTargets[idx] = 1;
     ImGui::SameLine();
-    if (ImGui::Button("Cancel"))
-        s_CopyPickerOpen = false;
+    if (ImGui::SmallButton("Clear"))
+        for (int idx : filtered) s_CopyTargets[idx] = 0;
+
+    // One checkbox row for a macro index.
+    auto renderMacroCheckbox = [&](int i) {
+        ImGui::PushID(i);
+        bool checked = s_CopyTargets[i] != 0;
+        if (ImGui::Checkbox("##sel", &checked))
+            s_CopyTargets[i] = checked ? 1 : 0;
+        ImGui::SameLine();
+        ImGui::TextUnformatted(g_Macros[i].name.c_str());
+        ImGui::PopID();
+    };
+
+    float listH = ImGui::GetContentRegionAvail().y - 36.0f;
+    if (listH < 80.0f) listH = 80.0f;
+
+    if (g_Macros.size() <= 1) {
+        ImGui::TextDisabled("No other macros to copy to.");
+    } else if (filtered.empty()) {
+        ImGui::TextDisabled("No macros match your search.");
+    } else if (ImGui::BeginChild("##copylist", ImVec2(0.0f, listH), true)) {
+        // Grouped: expansion -> map (same logic as the settings list).
+        for (const auto& grp : MapData::GetMapGroups()) {
+            bool grpHas = false;
+            for (int idx : filtered)
+                for (const auto& entry : grp.maps)
+                    if (MapData::NormalizeMapId(g_Macros[idx].mapId) == entry.id) { grpHas = true; break; }
+            if (!grpHas) continue;
+
+            ImGui::PushID(grp.groupName);
+            if (ImGui::CollapsingHeader(grp.groupName, ImGuiTreeNodeFlags_DefaultOpen)) {
+                ImGui::Indent(12.0f);
+                for (const auto& entry : grp.maps) {
+                    std::vector<int> inMap;
+                    for (int idx : filtered)
+                        if (MapData::NormalizeMapId(g_Macros[idx].mapId) == entry.id)
+                            inMap.push_back(idx);
+                    if (inMap.empty()) continue;
+
+                    ImGui::PushID((int)entry.id);
+                    ImGui::TextDisabled("%s", entry.name);
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("select all"))
+                        for (int idx : inMap) s_CopyTargets[idx] = 1;
+                    for (int idx : inMap) renderMacroCheckbox(idx);
+                    ImGui::PopID();
+                }
+                ImGui::Unindent(12.0f);
+            }
+            ImGui::PopID();
+        }
+
+        // Macros whose map isn't in MapData (unknown / modded).
+        std::vector<int> unknown;
+        for (int idx : filtered) {
+            bool found = false;
+            for (const auto& grp : MapData::GetMapGroups())
+                for (const auto& e : grp.maps)
+                    if (MapData::NormalizeMapId(g_Macros[idx].mapId) == e.id) { found = true; break; }
+            if (!found) unknown.push_back(idx);
+        }
+        if (!unknown.empty() && ImGui::CollapsingHeader("Unknown Map", ImGuiTreeNodeFlags_DefaultOpen)) {
+            ImGui::Indent(12.0f);
+            if (ImGui::SmallButton("select all##unknown"))
+                for (int idx : unknown) s_CopyTargets[idx] = 1;
+            for (int idx : unknown) renderMacroCheckbox(idx);
+            ImGui::Unindent(12.0f);
+        }
+    }
+    if (g_Macros.size() > 1 && !filtered.empty())
+        ImGui::EndChild();
 
     ImGui::End();
 }
