@@ -584,7 +584,8 @@ static void UI_RenderCopyPicker()
         ImGui::TextDisabled("No other macros to copy to.");
     } else if (filtered.empty()) {
         ImGui::TextDisabled("No macros match your search.");
-    } else if (ImGui::BeginChild("##copylist", ImVec2(0.0f, listH), true)) {
+    } else {
+        ImGui::BeginChild("##copylist", ImVec2(0.0f, listH), true);
         // Grouped: expansion -> map (same logic as the settings list).
         for (const auto& grp : MapData::GetMapGroups()) {
             bool grpHas = false;
@@ -632,9 +633,8 @@ static void UI_RenderCopyPicker()
             for (int idx : unknown) renderMacroCheckbox(idx);
             ImGui::Unindent(12.0f);
         }
-    }
-    if (g_Macros.size() > 1 && !filtered.empty())
         ImGui::EndChild();
+    }
 
     ImGui::Separator();
 
