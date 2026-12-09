@@ -28,8 +28,15 @@ static std::vector<char> s_CopyTargets;        // 1 = target selected; index-ali
 static std::string s_CopyConfirmMsg;
 static double      s_CopyConfirmTime = -100.0; // ImGui::GetTime() when the message was set
 
+// --- Window-position reset state ---
+// Forces the next frame to place the window at its (reset) position even when unlocked
+// (unlocked windows otherwise only take their position on appearing).
+static bool  s_ForceProximityPos = false;
+static bool  s_ForceCompassPos   = false;
+static float s_ProximityLastH    = 160.0f; // last rendered height of the auto-sized proximity window
+
 // --- Delete-confirmation state ---
-static int         s_PendingDeleteIndex = -1; // g_Macros index awaiting delete confirmation; -1 = none
+static int        s_PendingDeleteIndex = -1; // g_Macros index awaiting delete confirmation; -1 = none
 static std::string s_PendingDeleteName;       // name shown in the confirm popup
 
 // Case-insensitive substring test; empty needle matches everything.
@@ -368,6 +375,18 @@ void UI_RenderSettings()
         SA_SaveConfig();
     if (ImGui::Checkbox("Lock compass window position", &g_Config.compassWinLocked))
         SA_SaveConfig();
+    if (ImGui::Button("Reset window positions")) {
+        const Config defaults{};
+        g_Config.proximityWinX = defaults.proximityWinX;
+        g_Config.proximityWinY = defaults.proximityWinY;
+        g_Config.compassWinX   = defaults.compassWinX;
+        g_Config.compassWinY   = defaults.compassWinY;
+        s_ForceProximityPos = true;
+        s_ForceCompassPos   = true;
+        SA_SaveConfig();
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Move the proximity window and compass back to their default on-screen positions.");
 
     ImGui::Spacing();
     ImGui::Separator();
@@ -827,10 +846,11 @@ void UI_RenderOverlay()
         cx = std::max(0.0f, std::min(cx, io.DisplaySize.x - kSize));
         cy = std::max(0.0f, std::min(cy, io.DisplaySize.y - (kSize + 28.0f)));
 
-        if (g_Config.compassWinLocked)
+        if (g_Config.compassWinLocked || s_ForceCompassPos)
             ImGui::SetNextWindowPos(ImVec2(cx, cy), ImGuiCond_Always);
         else
             ImGui::SetNextWindowPos(ImVec2(cx, cy), ImGuiCond_Appearing);
+        s_ForceCompassPos = false;
 
         ImGui::SetNextWindowSize(ImVec2(kSize, kSize + 28.0f), ImGuiCond_Always);
         ImGui::SetNextWindowBgAlpha(Navigator_IsActive() ? 0.80f : 0.40f);
@@ -1051,16 +1071,18 @@ void UI_RenderOverlay()
         ? (io.DisplaySize.x - pw) * 0.5f
         : g_Config.proximityWinX;
     float py = (g_Config.proximityWinY < 0.0f)
-        ? io.DisplaySize.y - 160.0f
+        ? io.DisplaySize.y * 0.60f  // below the character, well clear of the hotbars
         : g_Config.proximityWinY;
 
+    // Keep the window fully on-screen (e.g. after switching to a shorter monitor).
     px = std::max(0.0f, std::min(px, io.DisplaySize.x - pw));
-    py = std::max(0.0f, py);
+    py = std::max(0.0f, std::min(py, io.DisplaySize.y - s_ProximityLastH));
 
-    if (g_Config.proximityWinLocked)
+    if (g_Config.proximityWinLocked || s_ForceProximityPos)
         ImGui::SetNextWindowPos(ImVec2(px, py), ImGuiCond_Always);
     else
         ImGui::SetNextWindowPos(ImVec2(px, py), ImGuiCond_Appearing);
+    s_ForceProximityPos = false;
 
     ImGui::SetNextWindowSize(ImVec2(pw, 0), ImGuiCond_Always);
     ImGui::SetNextWindowBgAlpha(hasTriggered ? 0.88f : 0.40f);
@@ -1071,6 +1093,7 @@ void UI_RenderOverlay()
     if (g_Config.proximityWinLocked) promptFlags |= ImGuiWindowFlags_NoMove;
 
     if (ImGui::Begin("##SkipPrompt", nullptr, promptFlags)) {
+        s_ProximityLastH = ImGui::GetWindowSize().y;
         if (!g_Config.proximityWinLocked) {
             ImVec2 wp = ImGui::GetWindowPos();
             if (fabsf(wp.x - px) > 0.5f || fabsf(wp.y - py) > 0.5f) {
